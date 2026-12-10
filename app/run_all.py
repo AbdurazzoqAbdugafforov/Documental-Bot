@@ -31,6 +31,8 @@ logger = get_logger(__name__)
 
 WEBHOOK_PATH = "/telegram/webhook"
 MAX_UPDATE_BYTES = 1_000_000
+# Free hosts have ~512 MB RAM: cap concurrent update processing (LibreOffice/OCR are heavy).
+MAX_CONCURRENT_UPDATES = int(os.environ.get("MAX_CONCURRENT_UPDATES", "4"))
 
 
 async def main() -> None:
@@ -49,6 +51,14 @@ async def main() -> None:
     use_webhook = bool(base_url)
     secret = settings.telegram_webhook_secret
     background: set[asyncio.Task] = set()
+    update_slots = asyncio.Semaphore(MAX_CONCURRENT_UPDATES)
+
+    async def process_update(update: Update) -> None:
+        async with update_slots:
+            try:
+                await dp.feed_update(bot, update)
+            except Exception:
+                logger.exception("webhook_update_failed", update_id=update.update_id)
 
     if use_webhook:
 
@@ -62,7 +72,7 @@ async def main() -> None:
                 return Response(status_code=413)
             update = Update.model_validate_json(body, context={"bot": bot})
             # Acknowledge immediately; long AI/conversion jobs must not trigger Telegram retries.
-            task = asyncio.create_task(dp.feed_update(bot, update))
+            task = asyncio.create_task(process_update(update))
             background.add(task)
             task.add_done_callback(background.discard)
             return Response(status_code=200)
