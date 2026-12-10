@@ -79,6 +79,8 @@ async def test_admin_api_auth_and_endpoints(db_session: AsyncSession):
     headers = {"X-Admin-Key": "test-secret-admin-key"}
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        assert (await client.get("/ping")).json() == {"status": "ok"}
+
         # Public health endpoint works
         health = await client.get("/health")
         assert health.status_code == 200

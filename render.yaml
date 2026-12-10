@@ -7,7 +7,7 @@ services:
     runtime: docker
     plan: free
     region: frankfurt
-    healthCheckPath: /health
+    healthCheckPath: /ping
     autoDeploy: true
     envVars:
       - key: APP_ENV

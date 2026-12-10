@@ -23,6 +23,12 @@ async def _db_ok(session: AsyncSession) -> bool:
         return False
 
 
+@router.get("/ping", include_in_schema=False)
+async def ping() -> dict:
+    """Cheap liveness probe that never touches the database (safe for uptime monitors)."""
+    return {"status": "ok"}
+
+
 @router.get("/health")
 async def health_check(session: AsyncSession = Depends(get_db)) -> dict:
     """Public liveness probe: exposes only DB connectivity."""
