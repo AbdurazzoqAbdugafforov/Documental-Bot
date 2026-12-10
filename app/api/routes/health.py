@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import __version__
-from app.api.dependencies.auth import get_db
+from app.api.dependencies.auth import get_db, require_admin
 from app.services.ai.manager import get_ai_service
 from app.services.ocr.service import OCRService
 from app.utils.files import find_libreoffice
@@ -15,9 +15,24 @@ from app.utils.files import find_libreoffice
 router = APIRouter(tags=["Health"])
 
 
+async def _db_ok(session: AsyncSession) -> bool:
+    try:
+        await session.execute(text("SELECT 1"))
+        return True
+    except Exception:
+        return False
+
+
 @router.get("/health")
 async def health_check(session: AsyncSession = Depends(get_db)) -> dict:
-    """Return overall system health: DB, AI providers, OCR, and LibreOffice."""
+    """Public liveness probe: exposes only DB connectivity."""
+    db_ok = await _db_ok(session)
+    return {"status": "ok" if db_ok else "degraded", "database": "connected" if db_ok else "error"}
+
+
+@router.get("/api/admin/health", dependencies=[Depends(require_admin)])
+async def health_details(session: AsyncSession = Depends(get_db)) -> dict:
+    """Detailed system health (admin only): DB, AI providers, OCR, and LibreOffice."""
     db_ok = True
     try:
         await session.execute(text("SELECT 1"))

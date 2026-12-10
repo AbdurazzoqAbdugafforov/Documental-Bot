@@ -61,8 +61,9 @@ class UserRepository:
             if not last_act or (now - last_act).total_seconds() >= 60:
                 user.last_active_at = now
                 changed = True
-            if telegram_id in admin_ids and not user.is_admin:
-                user.is_admin = True
+            should_be_admin = telegram_id in admin_ids
+            if user.is_admin != should_be_admin:
+                user.is_admin = should_be_admin
                 changed = True
             if changed:
                 await self.session.flush()

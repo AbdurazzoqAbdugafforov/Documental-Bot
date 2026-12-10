@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import uuid
-from typing import Optional
+from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,9 +44,9 @@ class CreateAnnouncementRequest(BaseModel):
 
 
 class UpdateSettingRequest(BaseModel):
-    value: str
-    value_type: str = "str"
-    description: Optional[str] = None
+    value: str = Field(..., max_length=4000)
+    value_type: str = Field(default="str", pattern="^(str|int|float|bool|json)$")
+    description: Optional[str] = Field(default=None, max_length=500)
 
 
 @router.get("/stats")
@@ -158,7 +158,7 @@ async def list_plans(session: AsyncSession = Depends(get_db)) -> list[dict]:
 
 @router.patch("/plans/{plan_code}")
 async def update_plan_limits(
-    plan_code: str,
+    plan_code: Annotated[str, Path(pattern="^(FREE|PRO|BUSINESS)$")],
     payload: UpdatePlanLimitsRequest,
     session: AsyncSession = Depends(get_db),
 ) -> dict:
@@ -227,7 +227,7 @@ async def list_settings(session: AsyncSession = Depends(get_db)) -> list[dict]:
 
 @router.put("/settings/{key}")
 async def update_setting(
-    key: str,
+    key: Annotated[str, Path(pattern=r"^[A-Za-z0-9_.-]{1,100}$")],
     payload: UpdateSettingRequest,
     session: AsyncSession = Depends(get_db),
 ) -> dict:

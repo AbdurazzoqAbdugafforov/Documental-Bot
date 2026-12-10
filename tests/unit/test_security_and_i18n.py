@@ -56,3 +56,20 @@ def test_page_spec_and_split_parsing():
     assert parse_split_ranges("1-2, 3-4", total_pages=4) == [[0, 1], [2, 3]]
     with pytest.raises(ValidationError):
         parse_page_spec("1-10", total_pages=5)
+
+
+def test_production_rejects_placeholder_secrets():
+    import pytest
+    from pydantic import ValidationError as PydanticValidationError
+
+    from app.core.config import Settings
+
+    with pytest.raises(PydanticValidationError):
+        Settings(_env_file=None, app_env="production", admin_api_key="change-me-admin-api-key")
+    ok = Settings(
+        _env_file=None,
+        app_env="production",
+        secret_key="x" * 40,
+        admin_api_key="y" * 40,
+    )
+    assert ok.app_env == "production"

@@ -5,7 +5,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-docuai}
       POSTGRES_USER: ${POSTGRES_USER:-docuai}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-docuai_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -29,13 +29,13 @@ services:
     env_file: .env
     environment:
       RUN_MIGRATIONS: "true"
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-docuai}:${POSTGRES_PASSWORD:-docuai_password}@postgres:5432/${POSTGRES_DB:-docuai}
-      DATABASE_URL_SYNC: postgresql+psycopg2://${POSTGRES_USER:-docuai}:${POSTGRES_PASSWORD:-docuai_password}@postgres:5432/${POSTGRES_DB:-docuai}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-docuai}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-docuai}
+      DATABASE_URL_SYNC: postgresql+psycopg2://${POSTGRES_USER:-docuai}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-docuai}
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
     ports:
-      - "${API_PORT:-8000}:8000"
+      - "${API_BIND:-127.0.0.1}:${API_PORT:-8000}:8000"
     volumes:
       - docuai_storage:/app/storage
     depends_on:
@@ -50,8 +50,8 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-docuai}:${POSTGRES_PASSWORD:-docuai_password}@postgres:5432/${POSTGRES_DB:-docuai}
-      DATABASE_URL_SYNC: postgresql+psycopg2://${POSTGRES_USER:-docuai}:${POSTGRES_PASSWORD:-docuai_password}@postgres:5432/${POSTGRES_DB:-docuai}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-docuai}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-docuai}
+      DATABASE_URL_SYNC: postgresql+psycopg2://${POSTGRES_USER:-docuai}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-docuai}
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
@@ -71,7 +71,7 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-docuai}:${POSTGRES_PASSWORD:-docuai_password}@postgres:5432/${POSTGRES_DB:-docuai}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-docuai}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-docuai}
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
@@ -102,7 +102,7 @@ services:
     profiles: ["local-ai"]
     restart: unless-stopped
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434"
     volumes:
       - ollama_data:/root/.ollama
 

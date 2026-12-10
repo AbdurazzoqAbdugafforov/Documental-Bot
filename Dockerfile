@@ -27,7 +27,12 @@ COPY requirements.txt .
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
 COPY . .
-RUN chmod +x /app/docker/entrypoint.sh && mkdir -p /app/storage/uploads /app/storage/outputs /app/storage/tmp
+RUN chmod +x /app/docker/entrypoint.sh \
+    && mkdir -p /app/storage/uploads /app/storage/outputs /app/storage/tmp \
+    && useradd --create-home --uid 10001 appuser \
+    && chown -R appuser:appuser /app
+
+USER appuser
 
 EXPOSE 8000
 

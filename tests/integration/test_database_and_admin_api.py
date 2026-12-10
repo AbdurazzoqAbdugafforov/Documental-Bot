@@ -88,6 +88,19 @@ async def test_admin_api_auth_and_endpoints(db_session: AsyncSession):
         unauth = await client.get("/api/admin/stats")
         assert unauth.status_code == 401
 
+        # Key in query string is no longer accepted (leaks into logs/history)
+        via_query = await client.get("/api/admin/stats?api_key=test-secret-admin-key")
+        assert via_query.status_code == 401
+
+        # Detailed health is admin-only; public health exposes no provider info
+        assert "ai_providers" not in health.json()
+        assert (await client.get("/api/admin/health")).status_code == 401
+        assert (await client.get("/api/admin/health", headers=headers)).status_code == 200
+
+        # Dashboard is served with a strict CSP
+        dash = await client.get("/admin")
+        assert "frame-ancestors 'none'" in dash.headers["content-security-policy"]
+
         # Stats
         stats = await client.get("/api/admin/stats", headers=headers)
         assert stats.status_code == 200

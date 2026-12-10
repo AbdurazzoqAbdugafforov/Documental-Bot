@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import List
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     temp_file_ttl_minutes: int = 60
     default_max_file_size_mb: int = 20
     rate_limit_requests_per_minute: int = 30
+    cors_origins: str = ""
 
     # External Tools
     tesseract_cmd: str = ""
@@ -83,6 +84,22 @@ class Settings(BaseSettings):
     @classmethod
     def normalize_log_level(cls, v: str) -> str:
         return v.upper()
+
+    @model_validator(mode="after")
+    def reject_insecure_defaults(self) -> "Settings":
+        """Refuse to start in production with placeholder or weak secrets."""
+        if self.app_env.lower() == "production":
+            for name in ("secret_key", "admin_api_key"):
+                value = getattr(self, name) or ""
+                if "change-me" in value or len(value) < 32:
+                    raise ValueError(
+                        f"{name.upper()} must be set to a strong random value (32+ chars) in production."
+                    )
+        return self
+
+    @property
+    def cors_origins_list(self) -> List[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     @property
     def admin_ids_list(self) -> List[int]:

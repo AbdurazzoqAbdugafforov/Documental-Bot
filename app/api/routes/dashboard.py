@@ -99,11 +99,18 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
 
 <script>
   const keyInput = document.getElementById('apiKey');
-  keyInput.value = localStorage.getItem('docuai_admin_key') || '';
+  keyInput.value = sessionStorage.getItem('docuai_admin_key') || '';
+  try { localStorage.removeItem('docuai_admin_key'); } catch (e) {}
+  const PLANS = ['FREE', 'PRO', 'BUSINESS'];
+  function esc(v) {
+    return String(v ?? '').replace(/[&<>"'`]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]));
+  }
+  function safeId(v) { return /^[0-9a-fA-F-]{36}$/.test(String(v)) ? String(v) : ''; }
+  function safePlan(v) { return PLANS.includes(v) ? v : ''; }
 
   async function api(path, options = {}) {
     const key = keyInput.value.trim();
-    localStorage.setItem('docuai_admin_key', key);
+    sessionStorage.setItem('docuai_admin_key', key);
     const headers = { 'X-Admin-Key': key, 'Content-Type': 'application/json', ...(options.headers || {}) };
     const res = await fetch(path, { ...options, headers });
     if (!res.ok) throw new Error(await res.text());
@@ -131,30 +138,30 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
       ['Errors (24h)', s.errors_last_24h],
     ];
     document.getElementById('statsGrid').innerHTML = items.map(([l, v]) =>
-      `<div class="card"><div class="stat-label">${l}</div><div class="stat-val">${v}</div></div>`
+      `<div class="card"><div class="stat-label">${esc(l)}</div><div class="stat-val">${esc(v)}</div></div>`
     ).join('');
   }
 
   async function loadUsers() {
     const q = encodeURIComponent(document.getElementById('userSearch').value.trim());
     const users = await api('/api/admin/users?q=' + q);
-    document.getElementById('usersBody').innerHTML = users.map(u => `
+    document.getElementById('usersBody').innerHTML = users.map(u => { const id = safeId(u.id); const blocked = u.is_blocked === true; return `
       <tr>
-        <td>${u.telegram_id}</td>
-        <td>${u.display_name}</td>
-        <td>${u.language}</td>
+        <td>${esc(u.telegram_id)}</td>
+        <td>${esc(u.display_name)}</td>
+        <td>${esc(u.language)}</td>
         <td>
-          <select onchange="changePlan('${u.id}', this.value)">
-            ${['FREE','PRO','BUSINESS'].map(p => `<option value="${p}" ${u.plan===p?'selected':''}>${p}</option>`).join('')}
+          <select onchange="changePlan('${id}', this.value)">
+            ${PLANS.map(p => `<option value="${p}" ${u.plan===p?'selected':''}>${p}</option>`).join('')}
           </select>
         </td>
-        <td><span class="badge ${u.is_blocked?'err':'ok'}">${u.is_blocked?'Blocked':'Active'}</span></td>
+        <td><span class="badge ${blocked?'err':'ok'}">${blocked?'Blocked':'Active'}</span></td>
         <td class="row-actions">
-          <button class="${u.is_blocked?'secondary':'danger'}" onclick="toggleBlock('${u.id}', ${u.is_blocked})">
-            ${u.is_blocked?'Unblock':'Block'}
+          <button class="${blocked?'secondary':'danger'}" onclick="toggleBlock('${id}', ${blocked})">
+            ${blocked?'Unblock':'Block'}
           </button>
         </td>
-      </tr>`).join('');
+      </tr>`; }).join('');
   }
 
   async function toggleBlock(id, isBlocked) {
@@ -170,12 +177,12 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
 
   async function loadPlans() {
     const plans = await api('/api/admin/plans');
-    document.getElementById('plansBody').innerHTML = plans.map(p => `
+    document.getElementById('plansBody').innerHTML = plans.filter(p => safePlan(p.code)).map(p => `
       <tr>
         <td><b>${p.code}</b></td>
-        <td><input id="ai_${p.code}" type="number" value="${p.daily_ai_limit}" style="width:90px" /></td>
-        <td><input id="doc_${p.code}" type="number" value="${p.daily_doc_limit}" style="width:90px" /></td>
-        <td><input id="mb_${p.code}" type="number" value="${p.max_file_size_mb}" style="width:90px" /></td>
+        <td><input id="ai_${p.code}" type="number" value="${Number(p.daily_ai_limit)}" style="width:90px" /></td>
+        <td><input id="doc_${p.code}" type="number" value="${Number(p.daily_doc_limit)}" style="width:90px" /></td>
+        <td><input id="mb_${p.code}" type="number" value="${Number(p.max_file_size_mb)}" style="width:90px" /></td>
         <td><button onclick="savePlan('${p.code}')">Save</button></td>
       </tr>`).join('');
   }
@@ -203,11 +210,11 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
   }
 
   async function loadHealthAndErrors() {
-    const h = await fetch('/health').then(r => r.json());
+    const h = await api('/api/admin/health');
     document.getElementById('healthBox').textContent = JSON.stringify(h, null, 2);
     const errs = await api('/api/admin/errors?limit=15');
     document.getElementById('errorsBody').innerHTML = errs.map(e =>
-      `<tr><td>${e.created_at || ''}</td><td>${e.service_name}</td><td>${e.error_message || ''}</td></tr>`
+      `<tr><td>${esc(e.created_at)}</td><td>${esc(e.service_name)}</td><td>${esc(e.error_message)}</td></tr>`
     ).join('') || '<tr><td colspan="3">No recent errors 🎉</td></tr>';
   }
 </script>
@@ -216,6 +223,15 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
 """
 
 
+_CSP = (
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+    "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
+
+
 @router.get("/admin", response_class=HTMLResponse)
 async def admin_dashboard() -> HTMLResponse:
-    return HTMLResponse(content=_DASHBOARD_HTML)
+    return HTMLResponse(
+        content=_DASHBOARD_HTML,
+        headers={"Content-Security-Policy": _CSP, "Cache-Control": "no-store"},
+    )
