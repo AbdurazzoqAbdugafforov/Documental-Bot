@@ -13,12 +13,19 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, FSInputFile, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot.keyboards.menus import back_main_kb, cancel_kb, ocr_lang_kb, ocr_menu_kb
+from app.bot.keyboards.menus import (
+    back_main_kb,
+    cancel_kb,
+    file_result_kb,
+    ocr_lang_kb,
+    ocr_menu_kb,
+)
 from app.bot.states import OCRStates
 from app.bot.utils import (
     cleanup_action_messages,
     download_telegram_file,
     register_output_file,
+    register_text_output,
     send_long_text,
     smart_edit,
 )
@@ -99,7 +106,12 @@ async def handle_ocr_file(
             if not text:
                 await message.answer(t("ocr.empty_result", lang), reply_markup=back_main_kb(lang))
             else:
-                await send_long_text(message, f"🔍 <b>OCR Result</b>\n\n{text}", back_main_kb(lang))
+                out_doc, _ = await register_text_output(
+                    session, db_user, text, f"{stem}_ocr.txt", "ocr"
+                )
+                await send_long_text(
+                    message, f"🔍 <b>OCR Result</b>\n\n{text}", file_result_kb(out_doc.id, lang)
+                )
         elif mode == "pdf_to_text":
             text = await asyncio.to_thread(svc.scanned_pdf_to_text, in_path, ocr_lang)
             txt_path = workdir / f"{stem}_ocr.txt"
@@ -108,22 +120,26 @@ async def handle_ocr_file(
             if not text:
                 await message.answer(t("ocr.empty_result", lang), reply_markup=back_main_kb(lang))
             else:
-                _, saved = await register_output_file(session, db_user, txt_path, f"{stem}_ocr.txt", "ocr")
+                out_doc, saved = await register_output_file(
+                    session, db_user, txt_path, f"{stem}_ocr.txt", "ocr"
+                )
                 await message.answer_document(
                     FSInputFile(saved, filename=f"{stem}_ocr.txt"),
                     caption=t("common.done", lang),
-                    reply_markup=back_main_kb(lang),
+                    reply_markup=file_result_kb(out_doc.id, lang),
                 )
         elif mode == "img_to_docx":
             out_path, text = await asyncio.to_thread(
                 svc.image_to_docx, in_path, workdir / f"{stem}_ocr.docx", ocr_lang
             )
-            _, saved = await register_output_file(session, db_user, out_path, f"{stem}_ocr.docx", "ocr")
+            out_doc, saved = await register_output_file(
+                session, db_user, out_path, f"{stem}_ocr.docx", "ocr"
+            )
             await status_msg.delete()
             await message.answer_document(
                 FSInputFile(saved, filename=f"{stem}_ocr.docx"),
                 caption=t("common.done", lang),
-                reply_markup=back_main_kb(lang),
+                reply_markup=file_result_kb(out_doc.id, lang),
             )
         elif mode == "table_extract":
             rows, out_xlsx = await asyncio.to_thread(
@@ -133,11 +149,13 @@ async def handle_ocr_file(
             if not rows:
                 await message.answer(t("ocr.empty_result", lang), reply_markup=back_main_kb(lang))
             else:
-                _, saved = await register_output_file(session, db_user, out_xlsx, f"{stem}_table.xlsx", "ocr")
+                out_doc, saved = await register_output_file(
+                    session, db_user, out_xlsx, f"{stem}_table.xlsx", "ocr"
+                )
                 await message.answer_document(
                     FSInputFile(saved, filename=f"{stem}_table.xlsx"),
                     caption=f"✅ Extracted {len(rows)} row(s).",
-                    reply_markup=back_main_kb(lang),
+                    reply_markup=file_result_kb(out_doc.id, lang),
                 )
 
         ms = int((time.perf_counter() - started) * 1000)

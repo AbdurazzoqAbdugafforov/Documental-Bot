@@ -139,6 +139,40 @@ async def register_output_file(
     return doc, dest_path
 
 
+async def register_text_output(
+    session: AsyncSession,
+    db_user: User,
+    content: str,
+    friendly_filename: str,
+    source_type: str = "generated",
+) -> tuple[Document, Path]:
+    """Persist plain text output as a downloadable .txt file in the user's storage."""
+    text_body = content.strip() or " "
+    safe_name = sanitize_filename(friendly_filename)
+    if not safe_name.lower().endswith(".txt"):
+        safe_name = f"{safe_name}.txt"
+    stored_name = f"{uuid.uuid4().hex}_{safe_name}"
+    user_dir = create_user_storage_dir(str(db_user.id))
+    dest_path = user_dir / stored_name
+    dest_path.write_text(text_body, encoding="utf-8")
+
+    mime, size_bytes = validate_file(dest_path)
+    sha256 = compute_sha256(dest_path)
+    doc_repo = DocumentRepository(session)
+    doc = await doc_repo.create_document(
+        user_id=db_user.id,
+        original_filename=safe_name,
+        stored_filename=stored_name,
+        file_path=str(dest_path),
+        mime_type=mime,
+        file_extension=dest_path.suffix.lower(),
+        file_size_bytes=size_bytes,
+        sha256_hash=sha256,
+        source_type=source_type,
+    )
+    return doc, dest_path
+
+
 def zip_files(files: Sequence[Path], zip_path: Path) -> Path:
     """Bundle multiple output files into a single ZIP archive."""
     zip_path.parent.mkdir(parents=True, exist_ok=True)

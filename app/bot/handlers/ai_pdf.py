@@ -16,6 +16,7 @@ from app.bot.keyboards.menus import (
     ai_pdf_menu_kb,
     back_main_kb,
     cancel_kb,
+    file_result_kb,
     multi_doc_action_kb,
     summary_length_kb,
 )
@@ -23,6 +24,7 @@ from app.bot.states import AIPDFStates
 from app.bot.utils import (
     cleanup_action_messages,
     download_telegram_file,
+    register_text_output,
     safe_delete,
     send_long_text,
     smart_edit,
@@ -86,7 +88,7 @@ async def handle_pdf_summarize(
 
     try:
         await usage_repo.check_quota(db_user.id, is_ai=True)
-        _, file_path = await download_telegram_file(
+        doc_rec, file_path = await download_telegram_file(
             bot, message, session, db_user, user_plan, allowed_extensions={".pdf"}
         )
         await status_msg.edit_text(t("ai_pdf.analyzing", lang))
@@ -98,7 +100,15 @@ async def handle_pdf_summarize(
             db_user.id, "ai_pdf", f"summarize_{length}",
             ai_provider=resp.provider, tokens_used=resp.tokens_used, duration_ms=ms,
         )
-        await send_long_text(message, f"📄 <b>Summary ({length})</b>\n\n{resp.content}", back_main_kb(lang))
+        stem = Path(doc_rec.original_filename).stem
+        out_doc, _ = await register_text_output(
+            session, db_user, resp.content, f"{stem}_summary_{length}.txt", "ai_result"
+        )
+        await send_long_text(
+            message,
+            f"📄 <b>Summary ({length})</b>\n\n{resp.content}",
+            file_result_kb(out_doc.id, lang),
+        )
         await cleanup_action_messages(
             bot, message.chat.id, state, extra_msg_ids=[status_msg.message_id, message.message_id]
         )
@@ -242,7 +252,7 @@ async def handle_pdf_extraction_modes(
 
     try:
         await usage_repo.check_quota(db_user.id, is_ai=True)
-        _, file_path = await download_telegram_file(
+        doc_rec, file_path = await download_telegram_file(
             bot, message, session, db_user, user_plan, allowed_extensions={".pdf"}
         )
         await status_msg.edit_text(t("ai_pdf.analyzing", lang))
@@ -255,11 +265,16 @@ async def handle_pdf_extraction_modes(
             else await svc.extract_entities(file_path, lang=lang)
         )
         ms = int((time.perf_counter() - started) * 1000)
+        mode_slug = "keypoints" if is_keypoints else "entities"
         await usage_repo.log(
-            db_user.id, "ai_pdf", "keypoints" if is_keypoints else "entities",
+            db_user.id, "ai_pdf", mode_slug,
             ai_provider=resp.provider, tokens_used=resp.tokens_used, duration_ms=ms,
         )
-        await send_long_text(message, resp.content, reply_markup=back_main_kb(lang))
+        stem = Path(doc_rec.original_filename).stem
+        out_doc, _ = await register_text_output(
+            session, db_user, resp.content, f"{stem}_{mode_slug}.txt", "ai_result"
+        )
+        await send_long_text(message, resp.content, reply_markup=file_result_kb(out_doc.id, lang))
         await cleanup_action_messages(
             bot, message.chat.id, state, extra_msg_ids=[status_msg.message_id, message.message_id]
         )
@@ -324,7 +339,10 @@ async def handle_explain_input(
             db_user.id, "ai_pdf", "explain",
             ai_provider=resp.provider, tokens_used=resp.tokens_used, duration_ms=ms,
         )
-        await send_long_text(message, resp.content, reply_markup=back_main_kb(lang))
+        out_doc, _ = await register_text_output(
+            session, db_user, resp.content, "DocuAI_explanation.txt", "ai_result"
+        )
+        await send_long_text(message, resp.content, reply_markup=file_result_kb(out_doc.id, lang))
         await cleanup_action_messages(
             bot, message.chat.id, state, extra_msg_ids=[status_msg.message_id, message.message_id]
         )
@@ -427,7 +445,12 @@ async def cb_multidoc_analyze(
             db_user.id, "ai_pdf", "multi_doc",
             ai_provider=resp.provider, tokens_used=resp.tokens_used, duration_ms=ms,
         )
-        await send_long_text(callback.message, resp.content, reply_markup=back_main_kb(lang))
+        out_doc, _ = await register_text_output(
+            session, db_user, resp.content, "DocuAI_multi_analysis.txt", "ai_result"
+        )
+        await send_long_text(
+            callback.message, resp.content, reply_markup=file_result_kb(out_doc.id, lang)
+        )
         await cleanup_action_messages(
             bot, callback.message.chat.id, state, extra_msg_ids=[status_msg.message_id]
         )

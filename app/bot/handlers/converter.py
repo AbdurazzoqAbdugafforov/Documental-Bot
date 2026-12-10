@@ -17,6 +17,8 @@ from app.bot.keyboards.menus import (
     back_main_kb,
     cancel_kb,
     converter_menu_kb,
+    file_download_only_kb,
+    file_result_kb,
     merge_action_kb,
     rotate_angle_kb,
 )
@@ -147,56 +149,71 @@ async def handle_single_conversion(
         svc = ConverterService()
         stem = Path(doc_rec.original_filename).stem
         caption = t("common.done", lang)
-        menu_kb = back_main_kb(lang)
 
         if op == "pdf_to_docx":
             out_file = await asyncio.to_thread(svc.pdf_to_docx, in_path, workdir / f"{stem}.docx")
-            _, saved = await register_output_file(session, db_user, out_file, f"{stem}.docx")
+            out_doc, saved = await register_output_file(session, db_user, out_file, f"{stem}.docx")
             await message.answer_document(
-                FSInputFile(saved, filename=f"{stem}.docx"), caption=caption, reply_markup=menu_kb
+                FSInputFile(saved, filename=f"{stem}.docx"),
+                caption=caption,
+                reply_markup=file_result_kb(out_doc.id, lang),
             )
         elif op == "docx_to_pdf":
             out_file = await asyncio.to_thread(svc.docx_to_pdf, in_path, workdir / f"{stem}.pdf")
-            _, saved = await register_output_file(session, db_user, out_file, f"{stem}.pdf")
+            out_doc, saved = await register_output_file(session, db_user, out_file, f"{stem}.pdf")
             await message.answer_document(
-                FSInputFile(saved, filename=f"{stem}.pdf"), caption=caption, reply_markup=menu_kb
+                FSInputFile(saved, filename=f"{stem}.pdf"),
+                caption=caption,
+                reply_markup=file_result_kb(out_doc.id, lang),
             )
         elif op in ("jpg_to_pdf", "png_to_pdf"):
             out_file = await asyncio.to_thread(svc.image_to_pdf, in_path, workdir / f"{stem}.pdf")
-            _, saved = await register_output_file(session, db_user, out_file, f"{stem}.pdf")
+            out_doc, saved = await register_output_file(session, db_user, out_file, f"{stem}.pdf")
             await message.answer_document(
-                FSInputFile(saved, filename=f"{stem}.pdf"), caption=caption, reply_markup=menu_kb
+                FSInputFile(saved, filename=f"{stem}.pdf"),
+                caption=caption,
+                reply_markup=file_result_kb(out_doc.id, lang),
             )
         elif op == "xlsx_to_pdf":
             out_file = await asyncio.to_thread(svc.xlsx_to_pdf, in_path, workdir / f"{stem}.pdf")
-            _, saved = await register_output_file(session, db_user, out_file, f"{stem}.pdf")
+            out_doc, saved = await register_output_file(session, db_user, out_file, f"{stem}.pdf")
             await message.answer_document(
-                FSInputFile(saved, filename=f"{stem}.pdf"), caption=caption, reply_markup=menu_kb
+                FSInputFile(saved, filename=f"{stem}.pdf"),
+                caption=caption,
+                reply_markup=file_result_kb(out_doc.id, lang),
             )
         elif op == "compress_pdf":
             out_file, orig_b, new_b = await asyncio.to_thread(
                 svc.compress_pdf, in_path, workdir / f"{stem}_compressed.pdf"
             )
-            _, saved = await register_output_file(session, db_user, out_file, f"{stem}_compressed.pdf")
+            out_doc, saved = await register_output_file(session, db_user, out_file, f"{stem}_compressed.pdf")
             pct = max(0, int((1 - new_b / max(1, orig_b)) * 100))
             cap = f"✅ Compressed: {orig_b // 1024} KB → {new_b // 1024} KB (-{pct}%)"
             await message.answer_document(
-                FSInputFile(saved, filename=f"{stem}_compressed.pdf"), caption=cap, reply_markup=menu_kb
+                FSInputFile(saved, filename=f"{stem}_compressed.pdf"),
+                caption=cap,
+                reply_markup=file_result_kb(out_doc.id, lang),
             )
         elif op == "pdf_to_jpg":
             images = await asyncio.to_thread(svc.pdf_to_jpg, in_path, workdir)
             if len(images) <= 5:
                 for idx, img_path in enumerate(images):
-                    rm = menu_kb if idx == len(images) - 1 else None
+                    out_doc, saved = await register_output_file(session, db_user, img_path, img_path.name)
+                    rm = (
+                        file_result_kb(out_doc.id, lang)
+                        if idx == len(images) - 1
+                        else file_download_only_kb(out_doc.id, lang)
+                    )
                     await message.answer_document(
-                        FSInputFile(img_path, filename=img_path.name), reply_markup=rm
+                        FSInputFile(saved, filename=img_path.name), reply_markup=rm
                     )
             else:
                 zpath = zip_files(images, workdir / f"{stem}_images.zip")
+                out_doc, saved = await register_output_file(session, db_user, zpath, f"{stem}_images.zip")
                 await message.answer_document(
-                    FSInputFile(zpath, filename=f"{stem}_images.zip"),
+                    FSInputFile(saved, filename=f"{stem}_images.zip"),
                     caption=f"✅ {len(images)} page(s) exported as JPG.",
-                    reply_markup=menu_kb,
+                    reply_markup=file_result_kb(out_doc.id, lang),
                 )
 
         ms = int((time.perf_counter() - started) * 1000)
@@ -290,13 +307,13 @@ async def cb_merge_execute(
         out = await asyncio.to_thread(
             ConverterService().merge_pdfs, paths, workdir / "merged.pdf"
         )
-        _, saved = await register_output_file(session, db_user, out, "DocuAI_merged.pdf")
+        out_doc, saved = await register_output_file(session, db_user, out, "DocuAI_merged.pdf")
         ms = int((time.perf_counter() - started) * 1000)
         await usage_repo.log(db_user.id, "convert", "merge_pdf", duration_ms=ms)
         await callback.message.answer_document(
             FSInputFile(saved, filename="DocuAI_merged.pdf"),
             caption=t("common.done", lang),
-            reply_markup=back_main_kb(lang),
+            reply_markup=file_result_kb(out_doc.id, lang),
         )
         await cleanup_action_messages(
             bot,
@@ -366,14 +383,22 @@ async def handle_split_ranges(
         )
         if len(parts) <= 5:
             for idx, p in enumerate(parts):
-                rm = back_main_kb(lang) if idx == len(parts) - 1 else None
-                await message.answer_document(FSInputFile(p, filename=p.name), reply_markup=rm)
+                out_doc, saved = await register_output_file(session, db_user, p, p.name)
+                rm = (
+                    file_result_kb(out_doc.id, lang)
+                    if idx == len(parts) - 1
+                    else file_download_only_kb(out_doc.id, lang)
+                )
+                await message.answer_document(FSInputFile(saved, filename=p.name), reply_markup=rm)
         else:
             zpath = zip_files(parts, workdir / f"{in_path.stem}_split.zip")
+            out_doc, saved = await register_output_file(
+                session, db_user, zpath, f"{in_path.stem}_split.zip"
+            )
             await message.answer_document(
-                FSInputFile(zpath, filename=f"{in_path.stem}_split.zip"),
+                FSInputFile(saved, filename=f"{in_path.stem}_split.zip"),
                 caption=t("common.done", lang),
-                reply_markup=back_main_kb(lang),
+                reply_markup=file_result_kb(out_doc.id, lang),
             )
 
         ms = int((time.perf_counter() - started) * 1000)
@@ -448,13 +473,13 @@ async def handle_extract_pages(
         out = await asyncio.to_thread(
             ConverterService().extract_pages, in_path, message.text or "1", workdir / f"{stem}_pages.pdf"
         )
-        _, saved = await register_output_file(session, db_user, out, f"{stem}_pages.pdf")
+        out_doc, saved = await register_output_file(session, db_user, out, f"{stem}_pages.pdf")
         ms = int((time.perf_counter() - started) * 1000)
         await usage_repo.log(db_user.id, "convert", "extract_pages", duration_ms=ms)
         await message.answer_document(
             FSInputFile(saved, filename=f"{stem}_pages.pdf"),
             caption=t("common.done", lang),
-            reply_markup=back_main_kb(lang),
+            reply_markup=file_result_kb(out_doc.id, lang),
         )
         if message.bot:
             await cleanup_action_messages(
@@ -530,13 +555,13 @@ async def cb_rotate_execute(
         out = await asyncio.to_thread(
             ConverterService().rotate_pdf, in_path, angle, workdir / f"{stem}_rot{angle}.pdf"
         )
-        _, saved = await register_output_file(session, db_user, out, f"{stem}_rot{angle}.pdf")
+        out_doc, saved = await register_output_file(session, db_user, out, f"{stem}_rot{angle}.pdf")
         ms = int((time.perf_counter() - started) * 1000)
         await usage_repo.log(db_user.id, "convert", "rotate_pdf", duration_ms=ms)
         await callback.message.answer_document(
             FSInputFile(saved, filename=f"{stem}_rot{angle}.pdf"),
             caption=f"✅ Rotated {angle}°",
-            reply_markup=back_main_kb(lang),
+            reply_markup=file_result_kb(out_doc.id, lang),
         )
         if callback.bot:
             await cleanup_action_messages(

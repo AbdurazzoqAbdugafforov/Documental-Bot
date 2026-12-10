@@ -14,6 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.keyboards.menus import (
     back_main_kb,
     cancel_kb,
+    file_download_only_kb,
+    file_result_kb,
     generator_format_kb,
     generator_menu_kb,
 )
@@ -112,25 +114,29 @@ async def cb_generator_execute(
 
         if result.docx_path:
             fname = f"DocuAI_{doc_type}.docx"
-            _, saved = await register_output_file(
+            docx_doc, saved = await register_output_file(
                 session, db_user, result.docx_path, fname, "generated"
             )
-            rm = back_main_kb(lang) if not result.pdf_path else None
+            rm = (
+                file_result_kb(docx_doc.id, lang)
+                if not result.pdf_path
+                else file_download_only_kb(docx_doc.id, lang)
+            )
             await callback.message.answer_document(
                 FSInputFile(saved, filename=fname),
-                caption=t("common.done", lang) if rm else None,
+                caption=t("common.done", lang) if not result.pdf_path else None,
                 reply_markup=rm,
             )
 
         if result.pdf_path:
             fname = f"DocuAI_{doc_type}.pdf"
-            _, saved = await register_output_file(
+            pdf_doc, saved = await register_output_file(
                 session, db_user, result.pdf_path, fname, "generated"
             )
             await callback.message.answer_document(
                 FSInputFile(saved, filename=fname),
                 caption=t("common.done", lang),
-                reply_markup=back_main_kb(lang),
+                reply_markup=file_result_kb(pdf_doc.id, lang),
             )
 
         await cleanup_action_messages(

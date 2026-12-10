@@ -10,6 +10,7 @@
     "translator": "🌍 AI Translator",
     "generator": "📝 Document Generator",
     "my_files": "📂 My Files",
+    "upcoming": "🚀 New Features & Plans (Soon)",
     "stats": "📊 Usage Statistics",
     "settings": "⚙️ Settings",
     "help": "❓ Help",
@@ -135,7 +136,24 @@
     "title": "⚙️ <b>Settings</b>\n\n🌐 Language: <b>{lang}</b>\n💎 Current Plan: <b>{plan}</b>\n\nChoose an option:",
     "btn_language": "🌐 Change Language",
     "btn_plan_info": "💎 Subscription Plans",
-    "plans_info": "💎 <b>DocuAI Subscription Plans</b>\n\n<b>FREE</b>\n• {free_ai} AI requests/day\n• {free_doc} document ops/day\n• Up to {free_mb} MB per file\n\n<b>PRO</b>\n• {pro_ai} AI requests/day\n• {pro_doc} document ops/day\n• Up to {pro_mb} MB per file\n• Priority processing & advanced AI\n\n<b>BUSINESS</b>\n• {biz_ai} AI requests/day\n• {biz_doc} document ops/day\n• Up to {biz_mb} MB per file\n• Team & shared document workflows\n\nContact an administrator to upgrade your plan."
+    "plans_info": "💎 <b>DocuAI Subscription Plans</b>\n\n<b>FREE</b>\n• {free_ai} AI requests/day\n• {free_doc} document ops/day\n• Up to {free_mb} MB per file\n\n<b>PRO</b>\n• {pro_ai} AI requests/day\n• {pro_doc} document ops/day\n• Up to {pro_mb} MB per file\n• Priority processing & advanced AI\n\n<b>BUSINESS</b>\n• {biz_ai} AI requests/day\n• {biz_doc} document ops/day\n• Up to {biz_mb} MB per file\n• Team & shared document workflows\n\n<b>🎓 STUDENT</b> <i>(Will be added soon)</i>\n• Discounted academic plan with extended OCR & summaries\n\n<b>🏢 ENTERPRISE</b> <i>(Will be added soon)</i>\n• Dedicated infrastructure, API access & team controls\n\nOnline checkout & self-serve upgrades — <i>Will be added soon</i>."
+  },
+  "upcoming": {
+    "title": "🚀 <b>DocuAI Upcoming Features & Plans</b>\n\nHere is what we are building next (<i>Will be added soon</i>).\nTap any item below for status:",
+    "soon_alert": "⏳ {feature}\n\nWill be added soon!",
+    "pptx_gen": "📊 AI Presentation (PPTX) — Soon",
+    "voice_doc": "🎙️ Voice → Document — Soon",
+    "contract_ai": "⚖️ AI Contract Audit — Soon",
+    "esign_pdf": "✍️ E-Sign & Watermark — Soon",
+    "pdf_security": "🔒 PDF Protect / Unlock — Soon",
+    "batch_ops": "📦 Batch File Processing — Soon",
+    "cloud_sync": "☁️ Google Drive Sync — Soon",
+    "team_workspace": "👥 Team Workspace — Soon",
+    "pptx_convert": "📊 PPTX → PDF — Soon",
+    "contract_gen": "📜 Contract / Agreement — Soon",
+    "upgrade_pro": "💎 Upgrade to PRO (Will be added soon)",
+    "upgrade_student": "🎓 STUDENT Plan (Will be added soon)",
+    "upgrade_enterprise": "🏢 ENTERPRISE Plan (Will be added soon)"
   },
   "help": {
     "text": "❓ <b>DocuAI Help & Guide</b>\n\n<b>Available Tools:</b>\n• <b>🤖 AI PDF Assistant</b> — Summarize PDFs (short/medium/detailed), chat with your document, extract key points, names/dates/numbers, explain complex text, or compare multiple PDFs.\n• <b>🔄 File Converter</b> — PDF↔DOCX, PDF→JPG, JPG/PNG→PDF, XLSX→PDF, Merge, Split, Compress, Rotate, Extract pages.\n• <b>🔍 OCR Scanner</b> — Extract text & tables from images and scanned PDFs in Uzbek, English, and Russian.\n• <b>🌍 AI Translator</b> — Translate text or full documents while keeping structure.\n• <b>📝 Document Generator</b> — Create CVs, cover letters, invoices, reports, proposals, and more in DOCX & PDF.\n\n<b>Commands:</b>\n/start — Open main menu\n/menu — Show main menu\n/cancel — Cancel current operation\n/lang — Change language\n/stats — View usage statistics\n/help — Show this help message"

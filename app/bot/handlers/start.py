@@ -6,6 +6,7 @@ import uuid
 from pathlib import Path
 
 from aiogram import Bot, F, Router
+from aiogram.enums import ChatAction
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, FSInputFile, Message
@@ -17,7 +18,9 @@ from app.bot.keyboards.menus import (
     language_kb,
     main_menu_kb,
     my_files_kb,
+    plans_info_kb,
     settings_kb,
+    upcoming_menu_kb,
 )
 from app.bot.utils import clear_chat_messages, safe_delete, send_single_menu, smart_edit
 from app.core.exceptions import SecurityError
@@ -248,8 +251,35 @@ async def cb_stats(
     callback: CallbackQuery, session: AsyncSession, db_user: User, user_plan: Plan, lang: str
 ) -> None:
     text = await _format_stats_text(session, db_user, user_plan, lang)
-    await callback.message.edit_text(text, reply_markup=back_main_kb(lang))
+    await callback.message.edit_text(text, reply_markup=plans_info_kb(lang))
     await callback.answer()
+
+
+# ------------------------------------------------------------------
+# Upcoming Features & Plans (Will be added soon)
+# ------------------------------------------------------------------
+@router.callback_query(F.data == "menu:upcoming")
+async def cb_upcoming_menu(callback: CallbackQuery, state: FSMContext, lang: str) -> None:
+    await state.clear()
+    msg = await smart_edit(
+        callback,
+        t("upcoming.title", lang),
+        reply_markup=upcoming_menu_kb(lang),
+    )
+    await state.update_data(last_bot_msg_id=msg.message_id)
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("soon:"))
+async def cb_coming_soon(callback: CallbackQuery, lang: str) -> None:
+    feature_key = callback.data.split(":", 1)[1]
+    feature_label = t(f"upcoming.{feature_key}", lang)
+    if feature_label == f"upcoming.{feature_key}":
+        feature_label = feature_key.replace("_", " ").title()
+    await callback.answer(
+        t("upcoming.soon_alert", lang, feature=feature_label),
+        show_alert=True,
+    )
 
 
 # ------------------------------------------------------------------
@@ -288,8 +318,35 @@ async def cb_plans_info(callback: CallbackQuery, session: AsyncSession, lang: st
         biz_doc=biz.daily_doc_limit if biz else 1000,
         biz_mb=biz.max_file_size_mb if biz else 100,
     )
-    await callback.message.edit_text(text, reply_markup=back_main_kb(lang))
+    await callback.message.edit_text(text, reply_markup=plans_info_kb(lang))
     await callback.answer()
+
+
+# ------------------------------------------------------------------
+# Upcoming Features & Plans (Will be added soon)
+# ------------------------------------------------------------------
+@router.callback_query(F.data == "menu:upcoming")
+async def cb_upcoming_menu(callback: CallbackQuery, state: FSMContext, lang: str) -> None:
+    await state.clear()
+    msg = await smart_edit(
+        callback,
+        t("upcoming.title", lang),
+        reply_markup=upcoming_menu_kb(lang),
+    )
+    await state.update_data(last_bot_msg_id=msg.message_id)
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("soon:"))
+async def cb_coming_soon(callback: CallbackQuery, lang: str) -> None:
+    feature_key = callback.data.split(":", 1)[1]
+    feature_label = t(f"upcoming.{feature_key}", lang)
+    if feature_label == f"upcoming.{feature_key}":
+        feature_label = feature_key.replace("_", " ").title()
+    await callback.answer(
+        t("upcoming.soon_alert", lang, feature=feature_label),
+        show_alert=True,
+    )
 
 
 # ------------------------------------------------------------------
@@ -301,10 +358,10 @@ async def cb_my_files(
 ) -> None:
     docs = await DocumentRepository(session).list_user_documents(db_user.id, limit=15)
     if not docs:
-        await callback.message.edit_text(t("my_files.empty", lang), reply_markup=back_main_kb(lang))
+        await smart_edit(callback, t("my_files.empty", lang), reply_markup=back_main_kb(lang))
     else:
-        await callback.message.edit_text(
-            t("my_files.title", lang), reply_markup=my_files_kb(docs, lang)
+        await smart_edit(
+            callback, t("my_files.title", lang), reply_markup=my_files_kb(docs, lang)
         )
     await callback.answer()
 
@@ -326,8 +383,11 @@ async def cb_download_file(
         return
 
     await callback.answer("⬇️")
+    if callback.bot and callback.message:
+        await callback.bot.send_chat_action(callback.message.chat.id, ChatAction.UPLOAD_DOCUMENT)
     await callback.message.answer_document(
-        FSInputFile(doc.file_path, filename=doc.original_filename)
+        FSInputFile(doc.file_path, filename=doc.original_filename),
+        caption=f"📥 <b>{doc.original_filename}</b>",
     )
 
 

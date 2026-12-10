@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Sequence
+import uuid
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
@@ -19,12 +20,13 @@ def main_menu_kb(lang: str, is_admin: bool = False) -> InlineKeyboardMarkup:
     b.button(text=t("menu.translator", lang), callback_data="menu:translator")
     b.button(text=t("menu.generator", lang), callback_data="menu:generator")
     b.button(text=t("menu.my_files", lang), callback_data="menu:my_files")
+    b.button(text=t("menu.upcoming", lang), callback_data="menu:upcoming")
     b.button(text=t("menu.stats", lang), callback_data="menu:stats")
     b.button(text=t("menu.settings", lang), callback_data="menu:settings")
     b.button(text=t("menu.help", lang), callback_data="menu:help")
     if is_admin:
         b.button(text=t("menu.admin", lang), callback_data="menu:admin")
-    b.adjust(2, 2, 2, 2, 1, 1)
+    b.adjust(2, 2, 2, 1, 2, 1, 1)
     return b.as_markup()
 
 
@@ -44,6 +46,30 @@ def back_main_kb(lang: str) -> InlineKeyboardMarkup:
     )
 
 
+def file_download_only_kb(doc_id: uuid.UUID | str, lang: str) -> InlineKeyboardMarkup:
+    """Single working Download button for intermediate files in multi-file outputs."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=t("my_files.btn_download", lang),
+                    callback_data=f"file_dl:{doc_id}",
+                )
+            ]
+        ]
+    )
+
+
+def file_result_kb(doc_id: uuid.UUID | str, lang: str) -> InlineKeyboardMarkup:
+    """Working Download button + navigation attached to converted/generated/processed outputs."""
+    b = InlineKeyboardBuilder()
+    b.button(text=t("my_files.btn_download", lang), callback_data=f"file_dl:{doc_id}")
+    b.button(text=t("menu.my_files", lang), callback_data="menu:my_files")
+    b.button(text=t("menu.back_main", lang), callback_data="menu:main")
+    b.adjust(1, 2)
+    return b.as_markup()
+
+
 def language_kb(onboarding: bool = False) -> InlineKeyboardMarkup:
     prefix = "onboard_lang" if onboarding else "lang"
     b = InlineKeyboardBuilder()
@@ -61,8 +87,10 @@ def ai_pdf_menu_kb(lang: str) -> InlineKeyboardMarkup:
     b.button(text=t("ai_pdf.btn_entities", lang), callback_data="aipdf:entities")
     b.button(text=t("ai_pdf.btn_explain", lang), callback_data="aipdf:explain")
     b.button(text=t("ai_pdf.btn_multidoc", lang), callback_data="aipdf:multidoc")
+    b.button(text=t("upcoming.contract_ai", lang), callback_data="soon:contract_ai")
+    b.button(text=t("upcoming.voice_doc", lang), callback_data="soon:voice_doc")
     b.button(text=t("menu.back_main", lang), callback_data="menu:main")
-    b.adjust(2, 2, 2, 1)
+    b.adjust(2, 2, 2, 2, 1)
     return b.as_markup()
 
 
@@ -101,8 +129,11 @@ def converter_menu_kb(lang: str) -> InlineKeyboardMarkup:
     ]
     for op, label in ops:
         b.button(text=label, callback_data=f"conv:{op}")
+    b.button(text=t("upcoming.pdf_security", lang), callback_data="soon:pdf_security")
+    b.button(text=t("upcoming.esign_pdf", lang), callback_data="soon:esign_pdf")
+    b.button(text=t("upcoming.pptx_convert", lang), callback_data="soon:pptx_convert")
     b.button(text=t("menu.back_main", lang), callback_data="menu:main")
-    b.adjust(2, 2, 2, 2, 2, 1, 1)
+    b.adjust(2, 2, 2, 2, 2, 2, 2, 1)
     return b.as_markup()
 
 
@@ -196,8 +227,10 @@ def generator_menu_kb(lang: str) -> InlineKeyboardMarkup:
     ]
     for dt in types:
         b.button(text=t(f"generator.{dt}", lang), callback_data=f"gen:{dt}")
+    b.button(text=t("upcoming.pptx_gen", lang), callback_data="soon:pptx_gen")
+    b.button(text=t("upcoming.contract_gen", lang), callback_data="soon:contract_gen")
     b.button(text=t("menu.back_main", lang), callback_data="menu:main")
-    b.adjust(2, 2, 2, 2, 1)
+    b.adjust(2, 2, 2, 2, 2, 1)
     return b.as_markup()
 
 
@@ -236,4 +269,35 @@ def settings_kb(lang: str) -> InlineKeyboardMarkup:
     b.button(text=t("settings.btn_plan_info", lang), callback_data="settings:plans")
     b.button(text=t("menu.back_main", lang), callback_data="menu:main")
     b.adjust(2, 1)
+    return b.as_markup()
+
+
+def plans_info_kb(lang: str) -> InlineKeyboardMarkup:
+    """Subscription plans view with upcoming tier / upgrade buttons."""
+    b = InlineKeyboardBuilder()
+    b.button(text=t("upcoming.upgrade_pro", lang), callback_data="soon:upgrade_pro")
+    b.button(text=t("upcoming.upgrade_student", lang), callback_data="soon:upgrade_student")
+    b.button(text=t("upcoming.upgrade_enterprise", lang), callback_data="soon:upgrade_enterprise")
+    b.button(text=t("menu.back_main", lang), callback_data="menu:main")
+    b.adjust(1, 1, 1, 1)
+    return b.as_markup()
+
+
+def upcoming_menu_kb(lang: str) -> InlineKeyboardMarkup:
+    """Roadmap menu listing upcoming features & plans (all marked Will be added soon)."""
+    b = InlineKeyboardBuilder()
+    upcoming_keys = [
+        "pptx_gen",
+        "voice_doc",
+        "contract_ai",
+        "esign_pdf",
+        "pdf_security",
+        "batch_ops",
+        "cloud_sync",
+        "team_workspace",
+    ]
+    for key in upcoming_keys:
+        b.button(text=t(f"upcoming.{key}", lang), callback_data=f"soon:{key}")
+    b.button(text=t("menu.back_main", lang), callback_data="menu:main")
+    b.adjust(2, 2, 2, 2, 1)
     return b.as_markup()

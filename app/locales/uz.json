@@ -10,6 +10,7 @@
     "translator": "🌍 AI Tarjimon",
     "generator": "📝 Hujjat Yaratuvchi",
     "my_files": "📂 Mening Fayllarim",
+    "upcoming": "🚀 Yangiliklar & Rejalar (Soon)",
     "stats": "📊 Foydalanish Statistikasi",
     "settings": "⚙️ Sozlamalar",
     "help": "❓ Yordam",
@@ -135,7 +136,24 @@
     "title": "⚙️ <b>Sozlamalar</b>\n\n🌐 Til: <b>{lang}</b>\n💎 Joriy tarif: <b>{plan}</b>\n\nBo'limni tanlang:",
     "btn_language": "🌐 Tilni o'zgartirish",
     "btn_plan_info": "💎 Tarif rejalari",
-    "plans_info": "💎 <b>DocuAI Tarif Rejalari</b>\n\n<b>FREE</b>\n• Kuniga {free_ai} ta AI so'rov\n• Kuniga {free_doc} ta hujjat amali\n• Fayl hajmi: {free_mb} MB gacha\n\n<b>PRO</b>\n• Kuniga {pro_ai} ta AI so'rov\n• Kuniga {pro_doc} ta hujjat amali\n• Fayl hajmi: {pro_mb} MB gacha\n• Ustuvor ishlov berish va kengaytirilgan AI\n\n<b>BUSINESS</b>\n• Kuniga {biz_ai} ta AI so'rov\n• Kuniga {biz_doc} ta hujjat amali\n• Fayl hajmi: {biz_mb} MB gacha\n• Jamoaviy ishlash imkoniyati\n\nTarifni oshirish uchun administratorga murojaat qiling."
+    "plans_info": "💎 <b>DocuAI Tarif Rejalari</b>\n\n<b>FREE</b>\n• Kuniga {free_ai} ta AI so'rov\n• Kuniga {free_doc} ta hujjat amali\n• Fayl hajmi: {free_mb} MB gacha\n\n<b>PRO</b>\n• Kuniga {pro_ai} ta AI so'rov\n• Kuniga {pro_doc} ta hujjat amali\n• Fayl hajmi: {pro_mb} MB gacha\n• Ustuvor ishlov berish va kengaytirilgan AI\n\n<b>BUSINESS</b>\n• Kuniga {biz_ai} ta AI so'rov\n• Kuniga {biz_doc} ta hujjat amali\n• Fayl hajmi: {biz_mb} MB gacha\n• Jamoaviy ishlash imkoniyati\n\n<b>🎓 STUDENT</b> <i>(Will be added soon)</i>\n• Talabalar uchun chegirmali tarif va cheksiz OCR\n\n<b>🏢 ENTERPRISE</b> <i>(Will be added soon)</i>\n• Shaxsiy server, API integratsiya va jamoaviy boshqaruv\n\nOnlayn to'lov va avtomatik tarif almashtirish — <i>Will be added soon</i>."
+  },
+  "upcoming": {
+    "title": "🚀 <b>DocuAI Yangiliklar va Kelajakdagi Rejalar</b>\n\nQuyidagi yangi imkoniyatlar va planlar ustida ish olib borilmoqda (<i>Will be added soon</i>).\nBatafsil ma'lumot uchun istalgan tugmani bosing:",
+    "soon_alert": "⏳ {feature}\n\nWill be added soon!",
+    "pptx_gen": "📊 AI Taqdimot (PPTX) — Soon",
+    "voice_doc": "🎙️ Ovoz → Hujjat — Soon",
+    "contract_ai": "⚖️ Shartnoma Tahlili — Soon",
+    "esign_pdf": "✍️ E-Imzo & Watermark — Soon",
+    "pdf_security": "🔒 PDF Parol / Ochish — Soon",
+    "batch_ops": "📦 Ommaviy Fayl Ishlash — Soon",
+    "cloud_sync": "☁️ Google Drive Sync — Soon",
+    "team_workspace": "👥 Jamoaviy Bo'lim — Soon",
+    "pptx_convert": "📊 PPTX → PDF — Soon",
+    "contract_gen": "📜 Shartnoma Yaratish — Soon",
+    "upgrade_pro": "💎 PRO tarifga o'tish (Will be added soon)",
+    "upgrade_student": "🎓 STUDENT tarifi (Will be added soon)",
+    "upgrade_enterprise": "🏢 ENTERPRISE tarifi (Will be added soon)"
   },
   "help": {
     "text": "❓ <b>DocuAI Yordam va Qo'llanma</b>\n\n<b>Mavjud imkoniyatlar:</b>\n• <b>🤖 AI PDF Yordamchi</b> — PDF xulosa, savol-javob, asosiy fikrlar, ismlar/sanalar/raqamlar ajratish, murakkab matnni tushuntirish va bir nechta PDF tahlili.\n• <b>🔄 Fayl Konverter</b> — PDF↔DOCX, PDF→JPG, JPG/PNG→PDF, XLSX→PDF, birlashtirish, bo'lish, siqish, aylantirish, sahifa ajratish.\n• <b>🔍 OCR Skaner</b> — Rasm va skanerlangan PDF lardan O'zbek, Ingliz va Rus tillarida matn va jadval ajratish.\n• <b>🌍 AI Tarjimon</b> — Matn va hujjatlarni tuzilishini saqlagan holda tarjima qilish.\n• <b>📝 Hujjat Yaratuvchi</b> — Rezyume, xat, ariza, hisob-faktura, hisobot va loyiha takliflarini DOCX va PDF da yaratish.\n\n<b>Buyruqlar:</b>\n/start — Boshlash\n/menu — Asosiy menyu\n/cancel — Joriy amalni bekor qilish\n/lang — Tilni o'zgartirish\n/stats — Statistika\n/help — Yordam"

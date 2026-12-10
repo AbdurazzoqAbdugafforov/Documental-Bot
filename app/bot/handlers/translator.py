@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.keyboards.menus import (
     back_main_kb,
     cancel_kb,
+    file_result_kb,
     target_language_kb,
     translator_menu_kb,
     translator_pages_kb,
@@ -227,7 +228,7 @@ async def _run_document_translation(
             in_path, target_language=target, output_dir=workdir, pages_spec=pages_spec
         )
         friendly = f"{Path(orig_name).stem}_{target}{out_path.suffix}"
-        _, saved = await register_output_file(session, db_user, out_path, friendly, "translated")
+        out_doc, saved = await register_output_file(session, db_user, out_path, friendly, "translated")
 
         ms = int((time.perf_counter() - started) * 1000)
         await usage_repo.log(
@@ -237,7 +238,7 @@ async def _run_document_translation(
         await message.answer_document(
             FSInputFile(saved, filename=friendly),
             caption=t("common.done", lang),
-            reply_markup=back_main_kb(lang),
+            reply_markup=file_result_kb(out_doc.id, lang),
         )
         await cleanup_action_messages(
             bot, message.chat.id, state, extra_msg_ids=[status_msg.message_id]

@@ -10,6 +10,7 @@
     "translator": "🌍 AI Переводчик",
     "generator": "📝 Генератор документов",
     "my_files": "📂 Мои файлы",
+    "upcoming": "🚀 Новинки и Планы (Soon)",
     "stats": "📊 Статистика",
     "settings": "⚙️ Настройки",
     "help": "❓ Помощь",
@@ -135,7 +136,24 @@
     "title": "⚙️ <b>Настройки</b>\n\n🌐 Язык: <b>{lang}</b>\n💎 Текущий тариф: <b>{plan}</b>\n\nВыберите раздел:",
     "btn_language": "🌐 Изменить язык",
     "btn_plan_info": "💎 Тарифные планы",
-    "plans_info": "💎 <b>Тарифные планы DocuAI</b>\n\n<b>FREE</b>\n• {free_ai} AI-запросов/день\n• {free_doc} операций с файлами/день\n• Файлы до {free_mb} МБ\n\n<b>PRO</b>\n• {pro_ai} AI-запросов/день\n• {pro_doc} операций с файлами/день\n• Файлы до {pro_mb} МБ\n• Приоритетная обработка и расширенный AI\n\n<b>BUSINESS</b>\n• {biz_ai} AI-запросов/день\n• {biz_doc} операций с файлами/день\n• Файлы до {biz_mb} МБ\n• Командная работа и общие процессы\n\nОбратитесь к администратору для смены тарифа."
+    "plans_info": "💎 <b>Тарифные планы DocuAI</b>\n\n<b>FREE</b>\n• {free_ai} AI-запросов/день\n• {free_doc} операций с файлами/день\n• Файлы до {free_mb} МБ\n\n<b>PRO</b>\n• {pro_ai} AI-запросов/день\n• {pro_doc} операций с файлами/день\n• Файлы до {pro_mb} МБ\n• Приоритетная обработка и расширенный AI\n\n<b>BUSINESS</b>\n• {biz_ai} AI-запросов/день\n• {biz_doc} операций с файлами/день\n• Файлы до {biz_mb} МБ\n• Командная работа и общие процессы\n\n<b>🎓 STUDENT</b> <i>(Will be added soon)</i>\n• Льготный тариф для студентов с расширенным OCR\n\n<b>🏢 ENTERPRISE</b> <i>(Will be added soon)</i>\n• Выделенный сервер, API-доступ и управление командой\n\nОнлайн-оплата и смена тарифа — <i>Will be added soon</i>."
+  },
+  "upcoming": {
+    "title": "🚀 <b>Новинки и Планы DocuAI</b>\n\nФункции и тарифы, которые появятся в ближайших обновлениях (<i>Will be added soon</i>).\nНажмите на любой пункт:",
+    "soon_alert": "⏳ {feature}\n\nWill be added soon!",
+    "pptx_gen": "📊 AI Презентация (PPTX) — Soon",
+    "voice_doc": "🎙️ Голос → Документ — Soon",
+    "contract_ai": "⚖️ Анализ договоров — Soon",
+    "esign_pdf": "✍️ Эл. подпись и Watermark — Soon",
+    "pdf_security": "🔒 Пароль PDF / Снять — Soon",
+    "batch_ops": "📦 Пакетная обработка — Soon",
+    "cloud_sync": "☁️ Google Drive Sync — Soon",
+    "team_workspace": "👥 Командное пространство — Soon",
+    "pptx_convert": "📊 PPTX → PDF — Soon",
+    "contract_gen": "📜 Генератор договоров — Soon",
+    "upgrade_pro": "💎 Перейти на PRO (Will be added soon)",
+    "upgrade_student": "🎓 Тариф STUDENT (Will be added soon)",
+    "upgrade_enterprise": "🏢 Тариф ENTERPRISE (Will be added soon)"
   },
   "help": {
     "text": "❓ <b>Справка DocuAI</b>\n\n<b>Доступные инструменты:</b>\n• <b>🤖 AI PDF Помощник</b> — Резюме PDF, чат с документом, ключевые тезисы, извлечение имён/дат/чисел, объяснение текста и анализ нескольких PDF.\n• <b>🔄 Конвертер файлов</b> — PDF↔DOCX, PDF→JPG, JPG/PNG→PDF, XLSX→PDF, объединение, разделение, сжатие, поворот, извлечение страниц.\n• <b>🔍 OCR Сканер</b> — Распознавание текста и таблиц с изображений и сканов PDF на узбекском, английском и русском.\n• <b>🌍 AI Переводчик</b> — Перевод текста и документов с сохранением структуры.\n• <b>📝 Генератор документов</b> — Создание резюме, писем, заявлений, счетов, отчётов и предложений в DOCX и PDF.\n\n<b>Команды:</b>\n/start — Главное меню\n/menu — Показать меню\n/cancel — Отменить текущую операцию\n/lang — Сменить язык\n/stats — Статистика\n/help — Помощь"

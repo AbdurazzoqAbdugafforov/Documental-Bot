@@ -38,6 +38,7 @@ ALLOWED_MIME_BY_EXTENSION: dict[str, Set[str]] = {
     ".bmp": {"image/bmp", "image/x-ms-bmp"},
     ".tiff": {"image/tiff"},
     ".tif": {"image/tiff"},
+    ".zip": {"application/zip", "application/x-zip-compressed", "application/octet-stream"},
 }
 
 # Magic byte signatures for strict binary verification
@@ -52,6 +53,7 @@ MAGIC_SIGNATURES: dict[str, tuple[bytes, ...]] = {
     ".bmp": (b"BM",),
     ".tiff": (b"II*\x00", b"MM\x00*"),
     ".tif": (b"II*\x00", b"MM\x00*"),
+    ".zip": (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08"),
 }
 
 FORBIDDEN_EXTENSIONS: Set[str] = {
