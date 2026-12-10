@@ -73,3 +73,14 @@ def test_production_rejects_placeholder_secrets():
         admin_api_key="y" * 40,
     )
     assert ok.app_env == "production"
+
+
+def test_neon_style_database_url_is_normalized():
+    from app.core.config import Settings
+
+    s = Settings(
+        _env_file=None,
+        database_url="postgresql://u:p@ep-x.eu-central-1.aws.neon.tech/db?sslmode=require&channel_binding=require",
+    )
+    assert s.database_url == "postgresql+asyncpg://u:p@ep-x.eu-central-1.aws.neon.tech/db?ssl=require"
+    assert s.database_url_sync == "postgresql+psycopg2://u:p@ep-x.eu-central-1.aws.neon.tech/db?sslmode=require"

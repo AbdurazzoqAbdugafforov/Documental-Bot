@@ -1,22 +1,27 @@
+# One-click deploy: https://render.com/deploy?repo=https://github.com/AbdurazzoqAbdugafforov/Documental-Bot
+# Free web service + external free Postgres (e.g. Neon). The bot runs in webhook mode
+# (RENDER_EXTERNAL_URL is set by Render), so an incoming Telegram message wakes the service.
 services:
   - type: web
     name: docuai
     runtime: docker
     plan: free
+    region: frankfurt
     healthCheckPath: /health
+    autoDeploy: true
     envVars:
       - key: APP_ENV
         value: production
       - key: RUN_MIGRATIONS
         value: "true"
       - key: DATABASE_URL
-        value: sqlite+aiosqlite:///./storage/docuai.db
-      - key: DATABASE_URL_SYNC
-        value: sqlite:///./storage/docuai.db
-      - key: GEMINI_MODEL
-        value: gemini-2.5-flash
+        sync: false   # paste your Neon connection string (postgresql://...?sslmode=require)
       - key: AI_PROVIDER_PRIORITY
         value: gemini,groq,openrouter
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: DEFAULT_MAX_FILE_SIZE_MB
+        value: "15"
       - key: SECRET_KEY
         generateValue: true
       - key: ADMIN_API_KEY
@@ -26,4 +31,6 @@ services:
       - key: ADMIN_TELEGRAM_IDS
         sync: false
       - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
         sync: false

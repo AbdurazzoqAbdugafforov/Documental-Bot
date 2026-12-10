@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from functools import lru_cache
+import os
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from pathlib import Path
 from typing import List
 
@@ -38,13 +40,18 @@ class Settings(BaseSettings):
 
     # Database
     database_url: str = "sqlite+aiosqlite:///./storage/docuai.db"
-    database_url_sync: str = "sqlite:///./storage/docuai.db"
+    database_url_sync: str = ""  # derived from DATABASE_URL when empty
 
     # Redis & Celery
     redis_url: str = "redis://localhost:6379/0"
     celery_broker_url: str = "redis://localhost:6379/1"
     celery_result_backend: str = "redis://localhost:6379/2"
     use_celery: bool = False
+    use_redis: bool = False  # Redis for FSM storage & rate limiting (docker-compose sets it)
+
+    # Telegram webhook mode (used automatically on Render via RENDER_EXTERNAL_URL)
+    webhook_base_url: str = ""
+    webhook_secret: str = ""
 
     # Storage & Security
     storage_dir: str = "./storage"
@@ -84,6 +91,52 @@ class Settings(BaseSettings):
     @classmethod
     def normalize_log_level(cls, v: str) -> str:
         return v.upper()
+
+    @field_validator("database_url")
+    @classmethod
+    def normalize_database_url(cls, v: str) -> str:
+        """Accept plain Postgres URLs (Neon, Render, Supabase) and adapt them for asyncpg."""
+        url = v.strip()
+        if url.startswith("postgres://"):
+            url = "postgresql://" + url[len("postgres://"):]
+        if url.startswith("postgresql://"):
+            url = "postgresql+asyncpg://" + url[len("postgresql://"):]
+        if url.startswith("postgresql+asyncpg://"):
+            parts = urlsplit(url)
+            query = []
+            for key, value in parse_qsl(parts.query):
+                if key == "sslmode":
+                    query.append(("ssl", "require" if value in ("require", "verify-ca", "verify-full") else value))
+                elif key != "channel_binding":
+                    query.append((key, value))
+            url = urlunsplit(parts._replace(query=urlencode(query)))
+        return url
+
+    @model_validator(mode="after")
+    def derive_sync_url(self) -> "Settings":
+        if not self.database_url_sync:
+            url = self.database_url
+            if url.startswith("sqlite+aiosqlite://"):
+                url = url.replace("sqlite+aiosqlite://", "sqlite://", 1)
+            elif url.startswith("postgresql+asyncpg://"):
+                url = url.replace("postgresql+asyncpg://", "postgresql+psycopg2://", 1)
+                url = url.replace("ssl=require", "sslmode=require")
+            self.database_url_sync = url
+        return self
+
+    @property
+    def public_base_url(self) -> str:
+        return (self.webhook_base_url or os.environ.get("RENDER_EXTERNAL_URL", "")).rstrip("/")
+
+    @property
+    def telegram_webhook_secret(self) -> str:
+        """Secret token Telegram echoes in X-Telegram-Bot-Api-Secret-Token."""
+        if self.webhook_secret:
+            return self.webhook_secret
+        import hashlib
+        import hmac
+
+        return hmac.new(self.secret_key.encode(), b"telegram-webhook", hashlib.sha256).hexdigest()
 
     @model_validator(mode="after")
     def reject_insecure_defaults(self) -> "Settings":

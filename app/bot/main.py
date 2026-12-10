@@ -25,7 +25,7 @@ def create_dispatcher() -> Dispatcher:
     """Create and configure the aiogram Dispatcher with middleware and all routers."""
     storage = MemoryStorage()
     settings = get_settings()
-    if settings.redis_url and settings.app_env == "production":
+    if settings.use_redis and settings.redis_url:
         try:
             from aiogram.fsm.storage.redis import RedisStorage
 

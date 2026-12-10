@@ -22,7 +22,7 @@ class RateLimiter:
     async def _get_redis(self):
         if self._redis is None:
             settings = get_settings()
-            if settings.app_env != "production" and not settings.use_celery:
+            if not (settings.use_redis or settings.use_celery):
                 self._redis = False
                 return None
             try:
