@@ -9,7 +9,7 @@ import pytest
 from app.core.exceptions import SecurityError, ValidationError
 from app.core.i18n import t
 from app.core.logging import redact_secrets
-from app.core.security import sanitize_filename, validate_file
+from app.core.security import safe_user_error, sanitize_filename, validate_file
 from app.utils.files import parse_page_spec, parse_split_ranges
 
 
@@ -84,3 +84,49 @@ def test_neon_style_database_url_is_normalized():
     )
     assert s.database_url == "postgresql+asyncpg://u:p@ep-x.eu-central-1.aws.neon.tech/db?ssl=require"
     assert s.database_url_sync == "postgresql+psycopg2://u:p@ep-x.eu-central-1.aws.neon.tech/db?sslmode=require"
+
+
+def test_zip_slip_and_zip_bomb_are_blocked(tmp_path: Path):
+    import zipfile
+
+    # Zip-slip traversal entry
+    slip_zip = tmp_path / "slip.zip"
+    with zipfile.ZipFile(slip_zip, "w") as zf:
+        zf.writestr("../../evil.txt", "pwned")
+    with pytest.raises(SecurityError):
+        validate_file(slip_zip, allowed_extensions={".zip"})
+
+    # High compression ratio bomb (>100:1, >1 MB uncompressed)
+    bomb_zip = tmp_path / "bomb.zip"
+    with zipfile.ZipFile(bomb_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("zeros.txt", b"0" * (2 * 1024 * 1024))
+    with pytest.raises(SecurityError):
+        validate_file(bomb_zip, allowed_extensions={".zip"})
+
+
+def test_safe_user_error_escapes_html_and_hides_paths():
+    exc = RuntimeError(
+        "Failed at C:\\Users\\secret\\db.py with <script>alert(1)</script> and api_key=sk-1234567890abcdefghijklmnop"
+    )
+    cleaned = safe_user_error(exc)
+    assert "C:\\Users\\secret" not in cleaned
+    assert "<script>" not in cleaned
+    assert "sk-1234567890" not in cleaned
+    assert "&lt;script&gt;" in cleaned
+
+
+def test_rag_session_cache_evicts_oldest_entries():
+    from app.bot.handlers.ai_pdf import _RAGSessionCache
+
+    cache = _RAGSessionCache(max_entries=2, ttl_seconds=60)
+    cache.set(1, "rag1")  # type: ignore[arg-type]
+    cache.set(2, "rag2")  # type: ignore[arg-type]
+    cache.set(3, "rag3")  # type: ignore[arg-type]
+    assert cache.get(1) is None
+    assert cache.get(2) == "rag2"
+    assert cache.get(3) == "rag3"
+
+
+def test_split_ranges_blocks_excessive_parts():
+    with pytest.raises(ValidationError):
+        parse_split_ranges("all", total_pages=500, max_parts=100)

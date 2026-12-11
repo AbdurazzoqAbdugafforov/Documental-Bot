@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import html
 import mimetypes
 import os
 import re
@@ -11,11 +12,18 @@ import secrets
 import shutil
 import time
 import uuid
+import zipfile
 from pathlib import Path
 from typing import Iterable, Optional, Set
 
 from app.core.config import get_settings
 from app.core.exceptions import SecurityError, ValidationError
+from app.core.logging import redact_secrets
+
+# Zip-bomb / archive safety limits
+MAX_ZIP_FILES = 2000
+MAX_ZIP_UNCOMPRESSED_BYTES = 100 * 1024 * 1024  # 100 MB
+MAX_ZIP_COMPRESSION_RATIO = 100.0
 
 # Allowed extensions and their expected MIME types
 ALLOWED_MIME_BY_EXTENSION: dict[str, Set[str]] = {
@@ -166,7 +174,47 @@ def validate_file(
         if not (ext == ".txt" and mime.startswith("text/")):
             raise ValidationError(f"Detected MIME type '{mime}' does not match extension '{ext}'.")
 
+    # Guard against ZIP/DOCX/XLSX decompression bombs and zip-slip entries
+    if ext in {".zip", ".docx", ".xlsx"}:
+        validate_zip_archive(file_path)
+
     return mime, size_bytes
+
+
+def validate_zip_archive(file_path: Path) -> None:
+    """Inspect ZIP-based archives (.zip, .docx, .xlsx) for decompression bombs and zip-slip."""
+    try:
+        with zipfile.ZipFile(file_path, "r") as zf:
+            infos = zf.infolist()
+            if len(infos) > MAX_ZIP_FILES:
+                raise SecurityError("Archive contains too many files.")
+            total_uncompressed = 0
+            total_compressed = 0
+            for info in infos:
+                name = info.filename.replace("\\", "/")
+                if name.startswith("/") or ".." in Path(name).parts:
+                    raise SecurityError("Archive contains unsafe path traversal entries.")
+                total_uncompressed += info.file_size
+                total_compressed += max(0, info.compress_size)
+                if total_uncompressed > MAX_ZIP_UNCOMPRESSED_BYTES:
+                    raise SecurityError("Archive uncompressed size exceeds safety limit.")
+            if total_uncompressed > 1024 * 1024 and total_compressed > 0:
+                ratio = total_uncompressed / total_compressed
+                if ratio > MAX_ZIP_COMPRESSION_RATIO:
+                    raise SecurityError("Archive compression ratio exceeds safety limit (possible zip bomb).")
+    except zipfile.BadZipFile as exc:
+        raise ValidationError("Corrupted or invalid archive file.") from exc
+
+
+def safe_user_error(exc: Exception, max_length: int = 240) -> str:
+    """Return an HTML-escaped, secret-redacted, non-leaking error summary for end users."""
+    raw = redact_secrets(str(exc) or exc.__class__.__name__)
+    # Strip Windows/POSIX filesystem paths that could leak host layout
+    raw = re.sub(r"[A-Za-z]:\\[^\s'\"]+", "[path]", raw)
+    raw = re.sub(r"/(?:app|home|root|tmp|var|etc|usr)/[^\s'\"]+", "[path]", raw)
+    if len(raw) > max_length:
+        raw = raw[:max_length].rstrip() + "..."
+    return html.escape(raw)
 
 
 def compute_sha256(file_path: Path) -> str:

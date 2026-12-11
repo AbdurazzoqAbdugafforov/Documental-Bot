@@ -16,6 +16,7 @@ from app.bot.keyboards.menus import (
     back_main_kb,
     cancel_kb,
     file_result_kb,
+    quota_upgrade_kb,
     target_language_kb,
     translator_menu_kb,
     translator_pages_kb,
@@ -30,11 +31,11 @@ from app.bot.utils import (
 )
 from app.core.exceptions import AIUnavailableError, QuotaExceededError, ValidationError
 from app.core.i18n import t
-from app.core.security import create_temp_workdir
+from app.core.security import create_temp_workdir, safe_user_error
 from app.database.models.subscription import Plan
 from app.database.models.user import User
 from app.database.repositories.usage_repo import UsageRepository
-from app.services.translator.service import TranslatorService
+from app.services.translator.service import TARGET_LANGUAGES, TranslatorService
 
 router = Router(name="translator")
 
@@ -51,6 +52,9 @@ async def cb_translator_menu(callback: CallbackQuery, state: FSMContext, lang: s
 @router.callback_query(F.data.startswith("trans_mode:"))
 async def cb_translator_mode(callback: CallbackQuery, state: FSMContext, lang: str) -> None:
     mode = callback.data.split(":", 1)[1]
+    if mode not in ("text", "doc"):
+        await callback.answer("Invalid mode", show_alert=True)
+        return
     await state.update_data(trans_mode=mode)
     await callback.message.edit_text(
         t("translator.choose_target", lang), reply_markup=target_language_kb(lang)
@@ -61,6 +65,9 @@ async def cb_translator_mode(callback: CallbackQuery, state: FSMContext, lang: s
 @router.callback_query(F.data.startswith("trans_lang:"))
 async def cb_translator_target(callback: CallbackQuery, state: FSMContext, lang: str) -> None:
     target = callback.data.split(":", 1)[1]
+    if target not in TARGET_LANGUAGES:
+        await callback.answer("Unsupported language", show_alert=True)
+        return
     data = await state.get_data()
     mode = data.get("trans_mode", "text")
     target_name = TranslatorService.resolve_language_name(target)
@@ -119,7 +126,7 @@ async def handle_translate_text(
     except QuotaExceededError:
         await status_msg.edit_text(
             t("common.error_quota", lang, limit=user_plan.daily_ai_limit, plan=user_plan.code),
-            reply_markup=back_main_kb(lang),
+            reply_markup=quota_upgrade_kb(lang),
         )
         await state.clear()
     except AIUnavailableError as exc:
@@ -128,7 +135,7 @@ async def handle_translate_text(
         await state.clear()
     except Exception as exc:
         await usage_repo.log(db_user.id, "translate", "text", success=False, error_message=str(exc))
-        await status_msg.edit_text(t("common.error_generic", lang, error=str(exc)), reply_markup=back_main_kb(lang))
+        await status_msg.edit_text(t("common.error_generic", lang, error=safe_user_error(exc)), reply_markup=back_main_kb(lang))
         await state.clear()
 
 
@@ -247,7 +254,7 @@ async def _run_document_translation(
     except QuotaExceededError:
         await status_msg.edit_text(
             t("common.error_quota", lang, limit=user_plan.daily_ai_limit, plan=user_plan.code),
-            reply_markup=back_main_kb(lang),
+            reply_markup=quota_upgrade_kb(lang),
         )
         await state.clear()
     except AIUnavailableError as exc:
@@ -255,10 +262,10 @@ async def _run_document_translation(
         await status_msg.edit_text(t("common.error_ai_unavailable", lang), reply_markup=back_main_kb(lang))
         await state.clear()
     except ValidationError as exc:
-        await status_msg.edit_text(str(exc), reply_markup=cancel_kb(lang))
+        await status_msg.edit_text(safe_user_error(exc), reply_markup=cancel_kb(lang))
     except Exception as exc:
         await usage_repo.log(db_user.id, "translate", "doc", success=False, error_message=str(exc))
-        await status_msg.edit_text(t("common.error_generic", lang, error=str(exc)), reply_markup=back_main_kb(lang))
+        await status_msg.edit_text(t("common.error_generic", lang, error=safe_user_error(exc)), reply_markup=back_main_kb(lang))
         await state.clear()
     finally:
         shutil.rmtree(workdir, ignore_errors=True)

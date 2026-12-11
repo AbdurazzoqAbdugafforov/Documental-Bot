@@ -116,11 +116,13 @@ class UserRepository:
     ) -> Sequence[User]:
         stmt = select(User).order_by(User.created_at.desc()).limit(limit).offset(offset)
         if query.strip():
-            q = query.strip()
+            q = query.strip()[:100]
+            escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            pattern = f"%{escaped}%"
             conditions = [
-                User.username.ilike(f"%{q}%"),
-                User.first_name.ilike(f"%{q}%"),
-                User.last_name.ilike(f"%{q}%"),
+                User.username.ilike(pattern, escape="\\"),
+                User.first_name.ilike(pattern, escape="\\"),
+                User.last_name.ilike(pattern, escape="\\"),
             ]
             if q.isdigit():
                 conditions.append(User.telegram_id == int(q))

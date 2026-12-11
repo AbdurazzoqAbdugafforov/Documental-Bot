@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import shutil
 import time
 from pathlib import Path
@@ -19,6 +20,7 @@ from app.bot.keyboards.menus import (
     file_result_kb,
     ocr_lang_kb,
     ocr_menu_kb,
+    quota_upgrade_kb,
 )
 from app.bot.states import OCRStates
 from app.bot.utils import (
@@ -31,7 +33,7 @@ from app.bot.utils import (
 )
 from app.core.exceptions import ExternalDependencyError, QuotaExceededError, ValidationError
 from app.core.i18n import t
-from app.core.security import create_temp_workdir
+from app.core.security import create_temp_workdir, safe_user_error
 from app.database.models.subscription import Plan
 from app.database.models.user import User
 from app.database.repositories.usage_repo import UsageRepository
@@ -47,9 +49,16 @@ async def cb_ocr_menu(callback: CallbackQuery, state: FSMContext, lang: str) -> 
     await callback.answer()
 
 
+_VALID_OCR_MODES = {"img_to_text", "pdf_to_text", "img_to_docx", "table_extract"}
+_VALID_OCR_LANGS = {"all", "uz", "en", "ru"}
+
+
 @router.callback_query(F.data.startswith("ocr:"))
 async def cb_ocr_mode(callback: CallbackQuery, state: FSMContext, lang: str) -> None:
     mode = callback.data.split(":", 1)[1]
+    if mode not in _VALID_OCR_MODES:
+        await callback.answer("Invalid OCR mode", show_alert=True)
+        return
     await state.update_data(ocr_mode=mode)
     await callback.message.edit_text(t("ocr.choose_lang", lang), reply_markup=ocr_lang_kb(lang))
     await callback.answer()
@@ -58,6 +67,9 @@ async def cb_ocr_mode(callback: CallbackQuery, state: FSMContext, lang: str) -> 
 @router.callback_query(F.data.startswith("ocr_lang:"))
 async def cb_ocr_lang(callback: CallbackQuery, state: FSMContext, lang: str) -> None:
     ocr_lang = callback.data.split(":", 1)[1]
+    if ocr_lang not in _VALID_OCR_LANGS:
+        await callback.answer("Invalid OCR language", show_alert=True)
+        return
     data = await state.get_data()
     mode = data.get("ocr_mode", "img_to_text")
     await state.update_data(ocr_lang=ocr_lang)
@@ -110,7 +122,7 @@ async def handle_ocr_file(
                     session, db_user, text, f"{stem}_ocr.txt", "ocr"
                 )
                 await send_long_text(
-                    message, f"🔍 <b>OCR Result</b>\n\n{text}", file_result_kb(out_doc.id, lang)
+                    message, f"🔍 <b>OCR Result</b>\n\n{html.escape(text)}", file_result_kb(out_doc.id, lang)
                 )
         elif mode == "pdf_to_text":
             text = await asyncio.to_thread(svc.scanned_pdf_to_text, in_path, ocr_lang)
@@ -170,18 +182,18 @@ async def handle_ocr_file(
     except QuotaExceededError:
         await status_msg.edit_text(
             t("common.error_quota", lang, limit=user_plan.daily_doc_limit, plan=user_plan.code),
-            reply_markup=back_main_kb(lang),
+            reply_markup=quota_upgrade_kb(lang),
         )
         await state.clear()
     except ExternalDependencyError as exc:
         await usage_repo.log(db_user.id, "ocr", mode, success=False, error_message=str(exc))
-        await status_msg.edit_text(f"⚠️ {exc}", reply_markup=back_main_kb(lang))
+        await status_msg.edit_text(f"⚠️ {safe_user_error(exc)}", reply_markup=back_main_kb(lang))
         await state.clear()
     except ValidationError as exc:
-        await status_msg.edit_text(t("common.error_invalid_file", lang, reason=str(exc)), reply_markup=cancel_kb(lang))
+        await status_msg.edit_text(t("common.error_invalid_file", lang, reason=safe_user_error(exc)), reply_markup=cancel_kb(lang))
     except Exception as exc:
         await usage_repo.log(db_user.id, "ocr", mode, success=False, error_message=str(exc))
-        await status_msg.edit_text(t("common.error_generic", lang, error=str(exc)), reply_markup=back_main_kb(lang))
+        await status_msg.edit_text(t("common.error_generic", lang, error=safe_user_error(exc)), reply_markup=back_main_kb(lang))
         await state.clear()
     finally:
         shutil.rmtree(workdir, ignore_errors=True)

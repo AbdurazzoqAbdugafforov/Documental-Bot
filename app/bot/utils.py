@@ -89,8 +89,16 @@ async def download_telegram_file(
 
             with fitz.open(str(dest_path)) as pdf:
                 page_count = len(pdf)
-        except Exception:
-            pass
+        except Exception as exc:
+            dest_path.unlink(missing_ok=True)
+            raise ValidationError("Could not read PDF file (corrupted or password-protected).") from exc
+
+        if page_count is not None and page_count > user_plan.max_pages_per_doc:
+            dest_path.unlink(missing_ok=True)
+            raise ValidationError(
+                f"PDF has {page_count} pages, exceeding your {user_plan.code} plan limit of "
+                f"{user_plan.max_pages_per_doc} pages. Upgrade to PRO ($1/mo, was $3) for up to 300 pages."
+            )
 
     doc_repo = DocumentRepository(session)
     doc_record = await doc_repo.create_document(

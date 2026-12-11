@@ -19,8 +19,12 @@ class SubscriptionRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def list_plans(self) -> Sequence[Plan]:
-        res = await self.session.execute(select(Plan).order_by(Plan.price_monthly_usd.asc()))
+    async def list_plans(self, active_only: bool = True) -> Sequence[Plan]:
+        stmt = select(Plan)
+        if active_only:
+            stmt = stmt.where(Plan.is_active.is_(True))
+        stmt = stmt.order_by(Plan.price_monthly_usd.asc())
+        res = await self.session.execute(stmt)
         return res.scalars().all()
 
     async def get_plan_by_code(self, code: str) -> Optional[Plan]:
@@ -62,10 +66,10 @@ class SubscriptionRepository:
                 name="Free",
                 description="Default free plan",
                 price_monthly_usd=Decimal("0.00"),
-                daily_ai_limit=15,
-                daily_doc_limit=20,
-                max_file_size_mb=15,
-                max_pages_per_doc=50,
+                daily_ai_limit=10,
+                daily_doc_limit=15,
+                max_file_size_mb=10,
+                max_pages_per_doc=25,
             )
             self.session.add(free)
             await self.session.flush()

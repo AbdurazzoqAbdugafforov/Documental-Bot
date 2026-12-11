@@ -10,6 +10,7 @@
     "translator": "🌍 AI Tarjimon",
     "generator": "📝 Hujjat Yaratuvchi",
     "my_files": "📂 Mening Fayllarim",
+    "plans": "💎 Tariflar (PRO $1)",
     "upcoming": "🚀 Yangiliklar & Rejalar (Soon)",
     "stats": "📊 Foydalanish Statistikasi",
     "settings": "⚙️ Sozlamalar",
@@ -27,9 +28,11 @@
     "error_generic": "⚠️ Xatolik yuz berdi: {error}",
     "error_blocked": "🚫 Hisobingiz bloklangan. Administrator bilan bog'laning.",
     "error_rate_limit": "⏳ Juda ko'p so'rov yuborildi. Iltimos, {seconds} soniya kuting.",
-    "error_quota": "📊 Siz <b>{plan}</b> tarifining kunlik limitiga ({limit}) yetdingiz. Yuqori limitlar uchun PRO yoki BUSINESS tarifiga o'ting.",
+    "error_quota": "📊 Siz <b>{plan}</b> tarifining kunlik limitiga ({limit}) yetdingiz.\n\n💎 <b>PRO</b> tarifiga o'ting — <s>$3</s> <b>$1 / oy</b> (-67% chegirma) va 15× ko'proq limitlarga ega bo'ling!",
     "error_ai_unavailable": "🤖 AI xizmati hozircha mavjud emas. Iltimos, keyinroq urinib ko'ring. (Fayl konvertatsiyasi va OCR odatdagidek ishlaydi!)",
-    "error_file_too_large": "📦 Fayl hajmi juda katta. Sizning tarifingizda maksimal hajm: <b>{limit} MB</b>.",
+    "error_file_too_large": "📦 Fayl hajmi juda katta. Sizning tarifingizda maksimal hajm: <b>{limit} MB</b>.\n\n💎 PRO tarifida (<s>$3</s> <b>$1/oy</b>) — <b>50 MB</b> gacha!",
+    "error_page_limit": "📑 PDF faylda <b>{pages}</b> sahifa bor. Sizning <b>{plan}</b> tarifingizda maksimal <b>{limit}</b> sahifa ruxsat etilgan.\n\n💎 PRO tarifida (<s>$3</s> <b>$1/oy</b>) — <b>300 sahifa</b> gacha!",
+    "error_batch_limit": "📚 Bir vaqtda yuklash limiti: <b>{limit} ta fayl</b> (<b>{plan}</b> tarifi).\n\n💎 PRO tarifida (<s>$3</s> <b>$1/oy</b>) — ko'proq fayllarni birga ishlating!",
     "error_invalid_file": "⚠️ Noto'g'ri fayl: {reason}",
     "send_file_prompt": "📎 Iltimos, hujjatni yuboring yoki Bekor qilish tugmasini bosing."
   },
@@ -130,13 +133,19 @@
     "btn_delete": "🗑️ O'chirish"
   },
   "stats": {
-    "title": "📊 <b>Foydalanish Statistikangiz</b>\n\n👤 Foydalanuvchi: <b>{name}</b>\n💎 Tarif: <b>{plan}</b>\n📅 Ro'yxatdan o'tgan: <b>{joined}</b>\n\n<b>Bugungi foydalanish:</b>\n🤖 AI so'rovlar: <b>{ai_today} / {ai_limit}</b>\n📄 Hujjat amallari: <b>{doc_today} / {doc_limit}</b>\n📦 Maksimal fayl hajmi: <b>{max_size} MB</b>\n\n<b>Jami:</b>\n📂 Saqlangan fayllar: <b>{total_files}</b>\n⚡ Jami amallar: <b>{total_ops}</b>"
+    "title": "📊 <b>Foydalanish Statistikangiz</b>\n\n👤 Foydalanuvchi: <b>{name}</b>\n💎 Tarif: <b>{plan}</b>\n📅 Ro'yxatdan o'tgan: <b>{joined}</b>\n\n<b>Bugungi foydalanish:</b>\n🤖 AI so'rovlar: <b>{ai_today} / {ai_limit}</b>\n📄 Hujjat amallari: <b>{doc_today} / {doc_limit}</b>\n📦 Maksimal fayl hajmi: <b>{max_size} MB</b>\n📑 Maksimal sahifalar: <b>{max_pages} sahifa</b>\n\n<b>Jami:</b>\n📂 Saqlangan fayllar: <b>{total_files}</b>\n⚡ Jami amallar: <b>{total_ops}</b>"
   },
   "settings": {
     "title": "⚙️ <b>Sozlamalar</b>\n\n🌐 Til: <b>{lang}</b>\n💎 Joriy tarif: <b>{plan}</b>\n\nBo'limni tanlang:",
     "btn_language": "🌐 Tilni o'zgartirish",
     "btn_plan_info": "💎 Tarif rejalari",
-    "plans_info": "💎 <b>DocuAI Tarif Rejalari</b>\n\n<b>FREE</b>\n• Kuniga {free_ai} ta AI so'rov\n• Kuniga {free_doc} ta hujjat amali\n• Fayl hajmi: {free_mb} MB gacha\n\n<b>PRO</b>\n• Kuniga {pro_ai} ta AI so'rov\n• Kuniga {pro_doc} ta hujjat amali\n• Fayl hajmi: {pro_mb} MB gacha\n• Ustuvor ishlov berish va kengaytirilgan AI\n\n<b>BUSINESS</b>\n• Kuniga {biz_ai} ta AI so'rov\n• Kuniga {biz_doc} ta hujjat amali\n• Fayl hajmi: {biz_mb} MB gacha\n• Jamoaviy ishlash imkoniyati\n\n<b>🎓 STUDENT</b> <i>(Will be added soon)</i>\n• Talabalar uchun chegirmali tarif va cheksiz OCR\n\n<b>🏢 ENTERPRISE</b> <i>(Will be added soon)</i>\n• Shaxsiy server, API integratsiya va jamoaviy boshqaruv\n\nOnlayn to'lov va avtomatik tarif almashtirish — <i>Will be added soon</i>."
+    "plans_info": "💎 <b>DocuAI Tarif Rejalari</b>\n📌 Sizning joriy tarifingiz: <b>{current_plan}</b>\n\n━━━━━━━━━━━━━━━━━━\n🆓 <b>FREE</b> — <b>$0 / oy</b>\n• 🤖 Kuniga <b>{free_ai} ta</b> AI so'rov\n• 🔄 Kuniga <b>{free_doc} ta</b> hujjat amali (Konverter / OCR)\n• 📦 Maksimal fayl hajmi: <b>{free_mb} MB</b>\n• 📑 PDF sahifa limiti: <b>{free_pages} sahifa</b>\n• 📚 Birlashtirish / Multi-PDF: <b>3 / 2 ta</b> faylgacha\n• 📂 Mening fayllarim: oxirgi <b>10 ta</b> fayl\n• ⏳ Standart navbat\n\n━━━━━━━━━━━━━━━━━━\n💎 <b>PRO</b> — <s>$3</s> <b>$1 / oy</b> 🔥 <i>(-67% chegirma!)</i>\n• 🤖 Kuniga <b>{pro_ai} ta</b> AI so'rov <i>(15× ko'p!)</i>\n• 🔄 Kuniga <b>{pro_doc} ta</b> hujjat amali <i>(13× ko'p!)</i>\n• 📦 Maksimal fayl hajmi: <b>{pro_mb} MB</b> <i>(5× katta!)</i>\n• 📑 PDF sahifa limiti: <b>{pro_pages} sahifa</b> <i>(12× ko'p!)</i>\n• 📚 Birlashtirish / Multi-PDF: <b>15 / 10 ta</b> faylgacha\n• 📂 Mening fayllarim: <b>100 ta</b> faylgacha\n• ⚡ Ustuvor tezkor ishlov berish va kengaytirilgan AI kontekst\n━━━━━━━━━━━━━━━━━━\n\n🔥 <i>Chegirmali narx (<s>$3</s> → $1/oy) cheklangan muddatga amal qiladi!</i>"
+  },
+  "plans": {
+    "btn_upgrade_pro": "💎 PRO ga o'tish — $1 (chegirma)",
+    "btn_already_pro": "✅ Sizda PRO tarifi faol",
+    "upgrade_info": "💎 <b>DocuAI PRO Tarifini Faollashtirish</b>\n\n🏷️ Narxi: <s>$3.00</s> → <b>$1.00 / oy</b> 🔥 <i>(-67% chegirma!)</i>\n\n<b>PRO imkoniyatlari:</b>\n✅ Kuniga <b>{pro_ai} ta</b> AI so'rov va <b>{pro_doc} ta</b> hujjat amali\n✅ <b>{pro_mb} MB</b> gacha fayllar va <b>{pro_pages} sahifa</b>gacha PDF\n✅ 15 tagacha PDF birlashtirish va 10 tagacha Multi-PDF AI tahlil\n✅ Tezkor ustuvor ishlov berish\n\n🆔 Sizning Telegram ID: <code>{telegram_id}</code>\n\n📩 PRO tarifini hoziroq faollashtirish uchun administratorga yuqoridagi ID raqamingizni yuboring.\n💳 <i>Avtomatik onlayn to'lov (Click / Payme / Telegram Stars) — tez orada qo'shiladi!</i>",
+    "already_pro_alert": "✅ Sizda allaqachon PRO tarifi faol! Barcha cheksizga yaqin imkoniyatlardan foydalanishingiz mumkin."
   },
   "upcoming": {
     "title": "🚀 <b>DocuAI Yangiliklar va Kelajakdagi Rejalar</b>\n\nQuyidagi yangi imkoniyatlar va planlar ustida ish olib borilmoqda (<i>Will be added soon</i>).\nBatafsil ma'lumot uchun istalgan tugmani bosing:",

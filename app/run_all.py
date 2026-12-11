@@ -33,6 +33,7 @@ WEBHOOK_PATH = "/telegram/webhook"
 MAX_UPDATE_BYTES = 1_000_000
 # Free hosts have ~512 MB RAM: cap concurrent update processing (LibreOffice/OCR are heavy).
 MAX_CONCURRENT_UPDATES = int(os.environ.get("MAX_CONCURRENT_UPDATES", "4"))
+MAX_PENDING_WEBHOOK_TASKS = MAX_CONCURRENT_UPDATES * 16
 
 
 async def main() -> None:
@@ -67,10 +68,23 @@ async def main() -> None:
             token = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
             if not hmac.compare_digest(token, secret):
                 return Response(status_code=403)
+            content_length = request.headers.get("content-length")
+            if content_length:
+                try:
+                    if int(content_length) > MAX_UPDATE_BYTES:
+                        return Response(status_code=413)
+                except ValueError:
+                    return Response(status_code=400)
+            if len(background) >= MAX_PENDING_WEBHOOK_TASKS:
+                logger.warning("webhook_queue_saturated", pending=len(background))
+                return Response(status_code=503)
             body = await request.body()
             if len(body) > MAX_UPDATE_BYTES:
                 return Response(status_code=413)
-            update = Update.model_validate_json(body, context={"bot": bot})
+            try:
+                update = Update.model_validate_json(body, context={"bot": bot})
+            except Exception:
+                return Response(status_code=400)
             # Acknowledge immediately; long AI/conversion jobs must not trigger Telegram retries.
             task = asyncio.create_task(process_update(update))
             background.add(task)

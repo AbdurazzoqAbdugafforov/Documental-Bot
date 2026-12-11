@@ -72,7 +72,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
       <h2>💎 Subscription Plans & Limits</h2>
       <table>
         <thead>
-          <tr><th>Code</th><th>Daily AI</th><th>Daily Docs</th><th>Max File (MB)</th><th>Save</th></tr>
+          <tr><th>Plan</th><th>Price / mo</th><th>Daily AI</th><th>Daily Docs</th><th>Max File (MB)</th><th>Max Pages</th><th>Save</th></tr>
         </thead>
         <tbody id="plansBody"></tbody>
       </table>
@@ -101,7 +101,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
   const keyInput = document.getElementById('apiKey');
   keyInput.value = sessionStorage.getItem('docuai_admin_key') || '';
   try { localStorage.removeItem('docuai_admin_key'); } catch (e) {}
-  const PLANS = ['FREE', 'PRO', 'BUSINESS'];
+  const PLANS = ['FREE', 'PRO'];
   function esc(v) {
     return String(v ?? '').replace(/[&<>"'`]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]));
   }
@@ -177,14 +177,21 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
 
   async function loadPlans() {
     const plans = await api('/api/admin/plans');
-    document.getElementById('plansBody').innerHTML = plans.filter(p => safePlan(p.code)).map(p => `
+    document.getElementById('plansBody').innerHTML = plans.filter(p => safePlan(p.code)).map(p => {
+      const priceHtml = p.discount_percent > 0
+        ? `<s>$${Number(p.original_price_monthly_usd).toFixed(2)}</s> <b>$${Number(p.price_monthly_usd).toFixed(2)}</b> <span class="badge ok">-${Number(p.discount_percent)}%</span>`
+        : `<b>$${Number(p.price_monthly_usd).toFixed(2)}</b>`;
+      return `
       <tr>
         <td><b>${p.code}</b></td>
-        <td><input id="ai_${p.code}" type="number" value="${Number(p.daily_ai_limit)}" style="width:90px" /></td>
-        <td><input id="doc_${p.code}" type="number" value="${Number(p.daily_doc_limit)}" style="width:90px" /></td>
-        <td><input id="mb_${p.code}" type="number" value="${Number(p.max_file_size_mb)}" style="width:90px" /></td>
+        <td>${priceHtml}</td>
+        <td><input id="ai_${p.code}" type="number" value="${Number(p.daily_ai_limit)}" style="width:85px" /></td>
+        <td><input id="doc_${p.code}" type="number" value="${Number(p.daily_doc_limit)}" style="width:85px" /></td>
+        <td><input id="mb_${p.code}" type="number" value="${Number(p.max_file_size_mb)}" style="width:85px" /></td>
+        <td><input id="pg_${p.code}" type="number" value="${Number(p.max_pages_per_doc)}" style="width:85px" /></td>
         <td><button onclick="savePlan('${p.code}')">Save</button></td>
-      </tr>`).join('');
+      </tr>`;
+    }).join('');
   }
 
   async function savePlan(code) {
@@ -194,6 +201,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
         daily_ai_limit: Number(document.getElementById('ai_' + code).value),
         daily_doc_limit: Number(document.getElementById('doc_' + code).value),
         max_file_size_mb: Number(document.getElementById('mb_' + code).value),
+        max_pages_per_doc: Number(document.getElementById('pg_' + code).value),
       }),
     });
     setMsg(`✅ Saved limits for ${code}`);

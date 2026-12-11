@@ -10,7 +10,9 @@ from app.core.config import get_settings
 
 
 class RateLimiter:
-    """Per-user sliding-window rate limiter."""
+    """Per-user / per-IP sliding-window rate limiter with bounded in-memory storage."""
+
+    MAX_MEMORY_KEYS = 10_000
 
     def __init__(self, max_requests: int | None = None, window_seconds: int = 60) -> None:
         settings = get_settings()
@@ -18,6 +20,22 @@ class RateLimiter:
         self.window_seconds = window_seconds
         self._memory_buckets: dict[str, Deque[float]] = defaultdict(deque)
         self._redis = None
+        self._last_prune: float = 0.0
+
+    def _prune_memory(self, now: float) -> None:
+        """Evict expired keys so random-IP floods cannot exhaust server RAM."""
+        if (now - self._last_prune) < self.window_seconds and len(self._memory_buckets) < self.MAX_MEMORY_KEYS:
+            return
+        self._last_prune = now
+        window_start = now - self.window_seconds
+        expired = [k for k, b in self._memory_buckets.items() if not b or b[-1] < window_start]
+        for k in expired:
+            self._memory_buckets.pop(k, None)
+        # Hard cap: drop oldest keys if still above ceiling
+        if len(self._memory_buckets) >= self.MAX_MEMORY_KEYS:
+            overflow = len(self._memory_buckets) - (self.MAX_MEMORY_KEYS // 2)
+            for k in list(self._memory_buckets.keys())[:overflow]:
+                self._memory_buckets.pop(k, None)
 
     async def _get_redis(self):
         if self._redis is None:
@@ -65,6 +83,7 @@ class RateLimiter:
                 # Fall back to in-memory if Redis hiccups
                 pass
 
+        self._prune_memory(now)
         bucket = self._memory_buckets[key]
         window_start = now - self.window_seconds
         while bucket and bucket[0] < window_start:
@@ -76,6 +95,10 @@ class RateLimiter:
 
         bucket.append(now)
         return True, 0
+
+    def reset_memory(self) -> None:
+        """Clear in-memory buckets (useful for tests)."""
+        self._memory_buckets.clear()
 
 
 rate_limiter = RateLimiter()

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import html
 import uuid
 from pathlib import Path
 
@@ -25,6 +27,7 @@ from app.bot.keyboards.menus import (
 from app.bot.utils import clear_chat_messages, safe_delete, send_single_menu, smart_edit
 from app.core.exceptions import SecurityError
 from app.core.i18n import LANGUAGE_LABELS, t
+from app.core.security import ensure_within_storage
 from app.database.models.subscription import Plan
 from app.database.models.user import User
 from app.database.repositories.admin_repo import AdminRepository
@@ -225,7 +228,7 @@ async def _format_stats_text(session: AsyncSession, db_user: User, user_plan: Pl
     return t(
         "stats.title",
         lang,
-        name=db_user.display_name,
+        name=html.escape(db_user.display_name),
         plan=user_plan.code,
         joined=joined,
         ai_today=ai_today,
@@ -233,6 +236,7 @@ async def _format_stats_text(session: AsyncSession, db_user: User, user_plan: Pl
         doc_today=doc_today,
         doc_limit=user_plan.daily_doc_limit,
         max_size=user_plan.max_file_size_mb,
+        max_pages=user_plan.max_pages_per_doc,
         total_files=total_files,
         total_ops=total_ops,
     )
@@ -251,7 +255,9 @@ async def cb_stats(
     callback: CallbackQuery, session: AsyncSession, db_user: User, user_plan: Plan, lang: str
 ) -> None:
     text = await _format_stats_text(session, db_user, user_plan, lang)
-    await callback.message.edit_text(text, reply_markup=plans_info_kb(lang))
+    await callback.message.edit_text(
+        text, reply_markup=plans_info_kb(lang, is_pro=(user_plan.code == "PRO"))
+    )
     await callback.answer()
 
 
@@ -299,54 +305,76 @@ async def cb_settings(callback: CallbackQuery, user_plan: Plan, lang: str) -> No
     await callback.answer()
 
 
-@router.callback_query(F.data == "settings:plans")
-async def cb_plans_info(callback: CallbackQuery, session: AsyncSession, lang: str) -> None:
+async def _format_plans_text(session: AsyncSession, user_plan: Plan, lang: str) -> str:
     plans = {p.code: p for p in await SubscriptionRepository(session).list_plans()}
     free = plans.get("FREE")
     pro = plans.get("PRO")
-    biz = plans.get("BUSINESS")
-    text = t(
+    return t(
         "settings.plans_info",
         lang,
-        free_ai=free.daily_ai_limit if free else 15,
-        free_doc=free.daily_doc_limit if free else 25,
-        free_mb=free.max_file_size_mb if free else 15,
+        current_plan=user_plan.code,
+        free_ai=free.daily_ai_limit if free else 10,
+        free_doc=free.daily_doc_limit if free else 15,
+        free_mb=free.max_file_size_mb if free else 10,
+        free_pages=free.max_pages_per_doc if free else 25,
         pro_ai=pro.daily_ai_limit if pro else 150,
         pro_doc=pro.daily_doc_limit if pro else 200,
         pro_mb=pro.max_file_size_mb if pro else 50,
-        biz_ai=biz.daily_ai_limit if biz else 1000,
-        biz_doc=biz.daily_doc_limit if biz else 1000,
-        biz_mb=biz.max_file_size_mb if biz else 100,
+        pro_pages=pro.max_pages_per_doc if pro else 300,
     )
-    await callback.message.edit_text(text, reply_markup=plans_info_kb(lang))
-    await callback.answer()
 
 
-# ------------------------------------------------------------------
-# Upcoming Features & Plans (Will be added soon)
-# ------------------------------------------------------------------
-@router.callback_query(F.data == "menu:upcoming")
-async def cb_upcoming_menu(callback: CallbackQuery, state: FSMContext, lang: str) -> None:
-    await state.clear()
-    msg = await smart_edit(
+@router.message(Command("plans"))
+async def cmd_plans(
+    message: Message, session: AsyncSession, user_plan: Plan, lang: str
+) -> None:
+    text = await _format_plans_text(session, user_plan, lang)
+    await message.answer(
+        text, reply_markup=plans_info_kb(lang, is_pro=(user_plan.code == "PRO"))
+    )
+
+
+@router.callback_query(F.data.in_({"settings:plans", "menu:plans"}))
+async def cb_plans_info(
+    callback: CallbackQuery, session: AsyncSession, user_plan: Plan, lang: str
+) -> None:
+    text = await _format_plans_text(session, user_plan, lang)
+    await smart_edit(
         callback,
-        t("upcoming.title", lang),
-        reply_markup=upcoming_menu_kb(lang),
+        text,
+        reply_markup=plans_info_kb(lang, is_pro=(user_plan.code == "PRO")),
     )
-    await state.update_data(last_bot_msg_id=msg.message_id)
     await callback.answer()
 
 
-@router.callback_query(F.data.startswith("soon:"))
-async def cb_coming_soon(callback: CallbackQuery, lang: str) -> None:
-    feature_key = callback.data.split(":", 1)[1]
-    feature_label = t(f"upcoming.{feature_key}", lang)
-    if feature_label == f"upcoming.{feature_key}":
-        feature_label = feature_key.replace("_", " ").title()
-    await callback.answer(
-        t("upcoming.soon_alert", lang, feature=feature_label),
-        show_alert=True,
+@router.callback_query(F.data == "plan:upgrade_pro")
+async def cb_upgrade_pro(
+    callback: CallbackQuery,
+    session: AsyncSession,
+    db_user: User,
+    user_plan: Plan,
+    lang: str,
+) -> None:
+    if user_plan.code == "PRO":
+        await callback.answer(t("plans.already_pro_alert", lang), show_alert=True)
+        return
+    pro = await SubscriptionRepository(session).get_plan_by_code("PRO")
+    text = t(
+        "plans.upgrade_info",
+        lang,
+        pro_ai=pro.daily_ai_limit if pro else 150,
+        pro_doc=pro.daily_doc_limit if pro else 200,
+        pro_mb=pro.max_file_size_mb if pro else 50,
+        pro_pages=pro.max_pages_per_doc if pro else 300,
+        telegram_id=db_user.telegram_id,
     )
+    await smart_edit(callback, text, reply_markup=back_main_kb(lang))
+    await callback.answer()
+
+
+@router.callback_query(F.data == "plan:already_pro")
+async def cb_already_pro(callback: CallbackQuery, lang: str) -> None:
+    await callback.answer(t("plans.already_pro_alert", lang), show_alert=True)
 
 
 # ------------------------------------------------------------------
@@ -354,9 +382,14 @@ async def cb_coming_soon(callback: CallbackQuery, lang: str) -> None:
 # ------------------------------------------------------------------
 @router.callback_query(F.data == "menu:my_files")
 async def cb_my_files(
-    callback: CallbackQuery, session: AsyncSession, db_user: User, lang: str
+    callback: CallbackQuery,
+    session: AsyncSession,
+    db_user: User,
+    user_plan: Plan,
+    lang: str,
 ) -> None:
-    docs = await DocumentRepository(session).list_user_documents(db_user.id, limit=15)
+    max_list = 25 if user_plan.code == "PRO" else 10
+    docs = await DocumentRepository(session).list_user_documents(db_user.id, limit=max_list)
     if not docs:
         await smart_edit(callback, t("my_files.empty", lang), reply_markup=back_main_kb(lang))
     else:
@@ -382,12 +415,13 @@ async def cb_download_file(
         await callback.answer(t("my_files.not_found", lang), show_alert=True)
         return
 
+    safe_name = html.escape(doc.original_filename)
     await callback.answer("⬇️")
     if callback.bot and callback.message:
         await callback.bot.send_chat_action(callback.message.chat.id, ChatAction.UPLOAD_DOCUMENT)
     await callback.message.answer_document(
         FSInputFile(doc.file_path, filename=doc.original_filename),
-        caption=f"📥 <b>{doc.original_filename}</b>",
+        caption=f"📥 <b>{safe_name}</b>",
     )
 
 
@@ -472,12 +506,14 @@ async def cmd_broadcast(
         message=body,
         created_by_user_id=db_user.id,
     )
+    safe_body = html.escape(body)
     users = await UserRepository(session).list_all_for_broadcast()
     sent = 0
     for u in users:
         try:
-            await bot.send_message(u.telegram_id, f"📢 <b>DocuAI Announcement</b>\n\n{body}")
+            await bot.send_message(u.telegram_id, f"📢 <b>DocuAI Announcement</b>\n\n{safe_body}")
             sent += 1
+            await asyncio.sleep(0.05)  # Respect Telegram flood limits (~20 msg/s)
         except Exception:
             continue
     await admin_repo.mark_announcement_sent(ann.id, sent)

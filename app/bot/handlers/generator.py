@@ -18,12 +18,13 @@ from app.bot.keyboards.menus import (
     file_result_kb,
     generator_format_kb,
     generator_menu_kb,
+    quota_upgrade_kb,
 )
 from app.bot.states import GeneratorStates
 from app.bot.utils import cleanup_action_messages, register_output_file, smart_edit
 from app.core.exceptions import AIUnavailableError, QuotaExceededError
 from app.core.i18n import t
-from app.core.security import create_temp_workdir
+from app.core.security import create_temp_workdir, safe_user_error
 from app.database.models.subscription import Plan
 from app.database.models.user import User
 from app.database.repositories.usage_repo import UsageRepository
@@ -84,9 +85,12 @@ async def cb_generator_execute(
     lang: str,
 ) -> None:
     fmt = callback.data.split(":", 1)[1]
+    if fmt not in ("both", "docx", "pdf"):
+        await callback.answer("Invalid format", show_alert=True)
+        return
     data = await state.get_data()
     doc_type = data.get("gen_doc_type", "report")
-    details = data.get("gen_details", "")
+    details = (data.get("gen_details", "") or "")[:8000]
 
     usage_repo = UsageRepository(session)
     await callback.answer()
@@ -149,7 +153,7 @@ async def cb_generator_execute(
     except QuotaExceededError:
         await status_msg.edit_text(
             t("common.error_quota", lang, limit=user_plan.daily_ai_limit, plan=user_plan.code),
-            reply_markup=back_main_kb(lang),
+            reply_markup=quota_upgrade_kb(lang),
         )
         await state.clear()
     except AIUnavailableError as exc:
@@ -158,7 +162,7 @@ async def cb_generator_execute(
         await state.clear()
     except Exception as exc:
         await usage_repo.log(db_user.id, "generate", doc_type, success=False, error_message=str(exc))
-        await status_msg.edit_text(t("common.error_generic", lang, error=str(exc)), reply_markup=back_main_kb(lang))
+        await status_msg.edit_text(t("common.error_generic", lang, error=safe_user_error(exc)), reply_markup=back_main_kb(lang))
         await state.clear()
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
