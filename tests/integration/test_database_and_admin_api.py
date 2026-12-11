@@ -119,13 +119,31 @@ async def test_admin_api_auth_and_endpoints(db_session: AsyncSession):
         unblk = await client.post(f"/api/admin/users/{user.id}/unblock", headers=headers)
         assert unblk.status_code == 200 and unblk.json()["is_blocked"] is False
 
-        # Change plan to BUSINESS
+        # Change plan to PRO
         ch = await client.post(
             f"/api/admin/users/{user.id}/plan",
-            json={"plan_code": "BUSINESS"},
+            json={"plan_code": "PRO"},
             headers=headers,
         )
-        assert ch.status_code == 200 and ch.json()["plan_code"] == "BUSINESS"
+        assert ch.status_code == 200 and ch.json()["plan_code"] == "PRO"
+
+        # Plans list returns FREE ($0) and PRO ($1 discounted from $3)
+        plans_resp = await client.get("/api/admin/plans", headers=headers)
+        assert plans_resp.status_code == 200
+        plans_by_code = {p["code"]: p for p in plans_resp.json()}
+        assert set(plans_by_code.keys()) == {"FREE", "PRO"}
+        assert plans_by_code["FREE"]["price_monthly_usd"] == 0.0
+        assert plans_by_code["PRO"]["price_monthly_usd"] == 1.0
+        assert plans_by_code["PRO"]["original_price_monthly_usd"] == 3.0
+        assert plans_by_code["PRO"]["discount_percent"] == 67
+
+        # Oversized HTTP payload is rejected with 413
+        big_resp = await client.post(
+            "/api/admin/announcements",
+            content=b"x",
+            headers={**headers, "Content-Length": str(2 * 1024 * 1024)},
+        )
+        assert big_resp.status_code == 413
 
         # Update plan limits
         upd = await client.patch(

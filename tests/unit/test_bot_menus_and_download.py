@@ -54,8 +54,9 @@ def test_file_result_keyboards_have_working_download_callback(lang: str):
 def test_upcoming_menus_and_plans_have_soon_callbacks(lang: str):
     main_cbs = [cb for _, cb in _flatten_callbacks(main_menu_kb(lang))]
     assert "menu:upcoming" in main_cbs
+    assert "menu:plans" in main_cbs
 
-    for builder in (upcoming_menu_kb, plans_info_kb, ai_pdf_menu_kb, converter_menu_kb, generator_menu_kb):
+    for builder in (upcoming_menu_kb, ai_pdf_menu_kb, converter_menu_kb, generator_menu_kb):
         soon_cbs = [cb for _, cb in _flatten_callbacks(builder(lang)) if cb.startswith("soon:")]
         assert len(soon_cbs) >= 2
         for cb in soon_cbs:
@@ -64,6 +65,28 @@ def test_upcoming_menus_and_plans_have_soon_callbacks(lang: str):
             assert label != f"upcoming.{key}"
             alert = t("upcoming.soon_alert", lang, feature=label)
             assert "Will be added soon" in alert
+
+    # Verify FREE & PRO ($1 discounted from $3) plan UI & keyboards
+    free_plan_cbs = [cb for _, cb in _flatten_callbacks(plans_info_kb(lang, is_pro=False))]
+    assert "plan:upgrade_pro" in free_plan_cbs
+    pro_plan_cbs = [cb for _, cb in _flatten_callbacks(plans_info_kb(lang, is_pro=True))]
+    assert "plan:already_pro" in pro_plan_cbs
+
+    plans_text = t(
+        "settings.plans_info",
+        lang,
+        current_plan="FREE",
+        free_ai=10,
+        free_doc=15,
+        free_mb=10,
+        free_pages=25,
+        pro_ai=150,
+        pro_doc=200,
+        pro_mb=50,
+        pro_pages=300,
+    )
+    assert "<s>$3</s>" in plans_text
+    assert "$1" in plans_text
 
 
 @pytest.mark.asyncio

@@ -11,6 +11,9 @@ from docx import Document as DocxDocument
 from openpyxl import load_workbook
 from PIL import Image
 from pypdf import PdfReader, PdfWriter
+
+# Guard against decompression-bomb images exhausting container RAM (~512 MB)
+Image.MAX_IMAGE_PIXELS = 25_000_000
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
@@ -192,7 +195,9 @@ class ConverterService:
     # ------------------------------------------------------------------
     # PDF -> JPG
     # ------------------------------------------------------------------
-    def pdf_to_jpg(self, pdf_path: Path, output_dir: Path, dpi: int = 150) -> List[Path]:
+    def pdf_to_jpg(
+        self, pdf_path: Path, output_dir: Path, dpi: int = 150, max_pages: int = 100
+    ) -> List[Path]:
         validate_file(pdf_path, allowed_extensions={".pdf"})
         output_dir.mkdir(parents=True, exist_ok=True)
         outputs: List[Path] = []
@@ -200,12 +205,18 @@ class ConverterService:
             zoom = dpi / 72.0
             mat = fitz.Matrix(zoom, zoom)
             with fitz.open(str(pdf_path)) as doc:
+                if len(doc) > max_pages:
+                    raise ValidationError(
+                        f"PDF has {len(doc)} pages; max {max_pages} pages supported for JPG export."
+                    )
                 for idx, page in enumerate(doc, start=1):
                     pix = page.get_pixmap(matrix=mat, alpha=False)
                     out_file = output_dir / f"{pdf_path.stem}_page_{idx}.jpg"
                     pix.save(str(out_file), jpg_quality=90)
                     validate_file(out_file, allowed_extensions={".jpg"})
                     outputs.append(out_file)
+        except ValidationError:
+            raise
         except Exception as exc:
             raise ConversionError(f"PDF to JPG conversion failed: {exc}") from exc
 

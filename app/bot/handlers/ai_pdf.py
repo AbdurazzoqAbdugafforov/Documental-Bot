@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import html
 import time
+from collections import OrderedDict
 from pathlib import Path
-from typing import Dict
+from typing import Optional
 
 from aiogram import Bot, F, Router
 from aiogram.enums import ChatAction
@@ -18,6 +20,7 @@ from app.bot.keyboards.menus import (
     cancel_kb,
     file_result_kb,
     multi_doc_action_kb,
+    quota_upgrade_kb,
     summary_length_kb,
 )
 from app.bot.states import AIPDFStates
@@ -31,6 +34,7 @@ from app.bot.utils import (
 )
 from app.core.exceptions import AIUnavailableError, QuotaExceededError, ValidationError
 from app.core.i18n import t
+from app.core.security import safe_user_error
 from app.database.models.subscription import Plan
 from app.database.models.user import User
 from app.database.repositories.usage_repo import UsageRepository
@@ -39,8 +43,44 @@ from app.services.pdf.service import PDFService
 
 router = Router(name="ai_pdf")
 
-# Per-user active RAG session cache (keyed by telegram_id)
-_ACTIVE_RAG_SESSIONS: Dict[int, DocumentRAG] = {}
+_VALID_SUMMARY_LENGTHS = {"short", "medium", "detailed"}
+
+
+class _RAGSessionCache:
+    """Bounded LRU + TTL cache so in-memory RAG indices never exhaust server RAM."""
+
+    def __init__(self, max_entries: int = 50, ttl_seconds: int = 1800) -> None:
+        self.max_entries = max_entries
+        self.ttl_seconds = ttl_seconds
+        self._store: OrderedDict[int, tuple[float, DocumentRAG]] = OrderedDict()
+
+    def _evict_expired(self, now: float) -> None:
+        cutoff = now - self.ttl_seconds
+        stale = [k for k, (ts, _) in self._store.items() if ts < cutoff]
+        for k in stale:
+            self._store.pop(k, None)
+
+    def get(self, telegram_id: int) -> Optional[DocumentRAG]:
+        now = time.monotonic()
+        self._evict_expired(now)
+        item = self._store.get(telegram_id)
+        if item is None:
+            return None
+        self._store.move_to_end(telegram_id)
+        self._store[telegram_id] = (now, item[1])
+        return item[1]
+
+    def set(self, telegram_id: int, rag: DocumentRAG) -> None:
+        now = time.monotonic()
+        self._evict_expired(now)
+        self._store[telegram_id] = (now, rag)
+        self._store.move_to_end(telegram_id)
+        while len(self._store) > self.max_entries:
+            self._store.popitem(last=False)
+
+
+# Bounded per-user active RAG session cache (keyed by telegram_id)
+_ACTIVE_RAG_SESSIONS = _RAGSessionCache(max_entries=50, ttl_seconds=1800)
 
 
 @router.callback_query(F.data == "menu:ai_pdf")
@@ -64,6 +104,9 @@ async def cb_summarize_choose_len(callback: CallbackQuery, lang: str) -> None:
 @router.callback_query(F.data.startswith("aipdf_len:"))
 async def cb_summarize_prompt(callback: CallbackQuery, state: FSMContext, lang: str) -> None:
     length = callback.data.split(":", 1)[1]
+    if length not in _VALID_SUMMARY_LENGTHS:
+        await callback.answer("Invalid option", show_alert=True)
+        return
     await state.set_state(AIPDFStates.waiting_pdf_summarize)
     msg = await smart_edit(callback, t("ai_pdf.send_pdf", lang), reply_markup=cancel_kb(lang))
     await state.update_data(summary_length=length, prompt_msg_id=msg.message_id)
@@ -116,7 +159,7 @@ async def handle_pdf_summarize(
     except QuotaExceededError:
         await status_msg.edit_text(
             t("common.error_quota", lang, limit=user_plan.daily_ai_limit, plan=user_plan.code),
-            reply_markup=back_main_kb(lang),
+            reply_markup=quota_upgrade_kb(lang),
         )
         await state.clear()
     except AIUnavailableError as exc:
@@ -124,10 +167,10 @@ async def handle_pdf_summarize(
         await status_msg.edit_text(t("common.error_ai_unavailable", lang), reply_markup=back_main_kb(lang))
         await state.clear()
     except ValidationError as exc:
-        await status_msg.edit_text(t("common.error_invalid_file", lang, reason=str(exc)), reply_markup=cancel_kb(lang))
+        await status_msg.edit_text(t("common.error_invalid_file", lang, reason=safe_user_error(exc)), reply_markup=cancel_kb(lang))
     except Exception as exc:
         await usage_repo.log(db_user.id, "ai_pdf", "summarize", success=False, error_message=str(exc))
-        await status_msg.edit_text(t("common.error_generic", lang, error=str(exc)), reply_markup=back_main_kb(lang))
+        await status_msg.edit_text(t("common.error_generic", lang, error=safe_user_error(exc)), reply_markup=back_main_kb(lang))
         await state.clear()
 
 
@@ -158,16 +201,16 @@ async def handle_qa_upload(
         )
         await status_msg.edit_text(t("common.processing", lang))
         rag, page_count = await PDFService().build_rag(file_path, source_name=doc_rec.original_filename)
-        _ACTIVE_RAG_SESSIONS[db_user.telegram_id] = rag
+        _ACTIVE_RAG_SESSIONS.set(db_user.telegram_id, rag)
         await state.set_state(AIPDFStates.qa_chatting)
         await status_msg.edit_text(
-            t("ai_pdf.qa_ready", lang, name=doc_rec.original_filename, pages=page_count, chunks=len(rag.chunks)),
+            t("ai_pdf.qa_ready", lang, name=html.escape(doc_rec.original_filename), pages=page_count, chunks=len(rag.chunks)),
             reply_markup=cancel_kb(lang),
         )
     except ValidationError as exc:
-        await status_msg.edit_text(t("common.error_invalid_file", lang, reason=str(exc)), reply_markup=cancel_kb(lang))
+        await status_msg.edit_text(t("common.error_invalid_file", lang, reason=safe_user_error(exc)), reply_markup=cancel_kb(lang))
     except Exception as exc:
-        await status_msg.edit_text(t("common.error_generic", lang, error=str(exc)), reply_markup=back_main_kb(lang))
+        await status_msg.edit_text(t("common.error_generic", lang, error=safe_user_error(exc)), reply_markup=back_main_kb(lang))
         await state.clear()
 
 
@@ -204,14 +247,14 @@ async def handle_qa_question(
     except QuotaExceededError:
         await status_msg.edit_text(
             t("common.error_quota", lang, limit=user_plan.daily_ai_limit, plan=user_plan.code),
-            reply_markup=back_main_kb(lang),
+            reply_markup=quota_upgrade_kb(lang),
         )
     except AIUnavailableError as exc:
         await usage_repo.log(db_user.id, "ai_pdf", "qa_question", success=False, error_message=str(exc))
         await status_msg.edit_text(t("common.error_ai_unavailable", lang), reply_markup=back_main_kb(lang))
     except Exception as exc:
         await usage_repo.log(db_user.id, "ai_pdf", "qa_question", success=False, error_message=str(exc))
-        await status_msg.edit_text(t("common.error_generic", lang, error=str(exc)), reply_markup=cancel_kb(lang))
+        await status_msg.edit_text(t("common.error_generic", lang, error=safe_user_error(exc)), reply_markup=cancel_kb(lang))
 
 
 # ------------------------------------------------------------------
@@ -282,7 +325,7 @@ async def handle_pdf_extraction_modes(
     except QuotaExceededError:
         await status_msg.edit_text(
             t("common.error_quota", lang, limit=user_plan.daily_ai_limit, plan=user_plan.code),
-            reply_markup=back_main_kb(lang),
+            reply_markup=quota_upgrade_kb(lang),
         )
         await state.clear()
     except AIUnavailableError as exc:
@@ -290,10 +333,10 @@ async def handle_pdf_extraction_modes(
         await status_msg.edit_text(t("common.error_ai_unavailable", lang), reply_markup=back_main_kb(lang))
         await state.clear()
     except ValidationError as exc:
-        await status_msg.edit_text(t("common.error_invalid_file", lang, reason=str(exc)), reply_markup=cancel_kb(lang))
+        await status_msg.edit_text(t("common.error_invalid_file", lang, reason=safe_user_error(exc)), reply_markup=cancel_kb(lang))
     except Exception as exc:
         await usage_repo.log(db_user.id, "ai_pdf", "extract", success=False, error_message=str(exc))
-        await status_msg.edit_text(t("common.error_generic", lang, error=str(exc)), reply_markup=back_main_kb(lang))
+        await status_msg.edit_text(t("common.error_generic", lang, error=safe_user_error(exc)), reply_markup=back_main_kb(lang))
         await state.clear()
 
 
@@ -350,7 +393,7 @@ async def handle_explain_input(
     except QuotaExceededError:
         await status_msg.edit_text(
             t("common.error_quota", lang, limit=user_plan.daily_ai_limit, plan=user_plan.code),
-            reply_markup=back_main_kb(lang),
+            reply_markup=quota_upgrade_kb(lang),
         )
         await state.clear()
     except AIUnavailableError as exc:
@@ -358,10 +401,10 @@ async def handle_explain_input(
         await status_msg.edit_text(t("common.error_ai_unavailable", lang), reply_markup=back_main_kb(lang))
         await state.clear()
     except ValidationError as exc:
-        await status_msg.edit_text(t("common.error_invalid_file", lang, reason=str(exc)), reply_markup=cancel_kb(lang))
+        await status_msg.edit_text(t("common.error_invalid_file", lang, reason=safe_user_error(exc)), reply_markup=cancel_kb(lang))
     except Exception as exc:
         await usage_repo.log(db_user.id, "ai_pdf", "explain", success=False, error_message=str(exc))
-        await status_msg.edit_text(t("common.error_generic", lang, error=str(exc)), reply_markup=back_main_kb(lang))
+        await status_msg.edit_text(t("common.error_generic", lang, error=safe_user_error(exc)), reply_markup=back_main_kb(lang))
         await state.clear()
 
 
@@ -390,12 +433,19 @@ async def handle_multidoc_upload(
     user_plan: Plan,
     lang: str,
 ) -> None:
+    data = await state.get_data()
+    paths = list(data.get("multi_pdf_paths", []))
+    max_batch = 10 if user_plan.code == "PRO" else 2
+    if len(paths) >= max_batch:
+        await message.answer(
+            t("common.error_batch_limit", lang, limit=max_batch, plan=user_plan.code),
+            reply_markup=multi_doc_action_kb(lang),
+        )
+        return
     try:
         doc_rec, file_path = await download_telegram_file(
             bot, message, session, db_user, user_plan, allowed_extensions={".pdf"}
         )
-        data = await state.get_data()
-        paths = list(data.get("multi_pdf_paths", []))
         paths.append(str(file_path))
         input_ids = list(data.get("input_msg_ids", []))
         input_ids.append(message.message_id)
@@ -403,7 +453,7 @@ async def handle_multidoc_upload(
         if prev_prompt:
             await safe_delete(bot, message.chat.id, prev_prompt)
         sent = await message.answer(
-            t("ai_pdf.multi_added", lang, name=doc_rec.original_filename, count=len(paths)),
+            t("ai_pdf.multi_added", lang, name=html.escape(doc_rec.original_filename), count=len(paths)),
             reply_markup=multi_doc_action_kb(lang),
         )
         await state.update_data(
@@ -412,7 +462,7 @@ async def handle_multidoc_upload(
             prompt_msg_id=sent.message_id,
         )
     except ValidationError as exc:
-        await message.answer(t("common.error_invalid_file", lang, reason=str(exc)), reply_markup=multi_doc_action_kb(lang))
+        await message.answer(t("common.error_invalid_file", lang, reason=safe_user_error(exc)), reply_markup=multi_doc_action_kb(lang))
 
 
 @router.callback_query(F.data == "aipdf:multi_go")
@@ -458,7 +508,7 @@ async def cb_multidoc_analyze(
     except QuotaExceededError:
         await status_msg.edit_text(
             t("common.error_quota", lang, limit=user_plan.daily_ai_limit, plan=user_plan.code),
-            reply_markup=back_main_kb(lang),
+            reply_markup=quota_upgrade_kb(lang),
         )
         await state.clear()
     except AIUnavailableError as exc:
@@ -467,5 +517,5 @@ async def cb_multidoc_analyze(
         await state.clear()
     except Exception as exc:
         await usage_repo.log(db_user.id, "ai_pdf", "multi_doc", success=False, error_message=str(exc))
-        await status_msg.edit_text(t("common.error_generic", lang, error=str(exc)), reply_markup=back_main_kb(lang))
+        await status_msg.edit_text(t("common.error_generic", lang, error=safe_user_error(exc)), reply_markup=back_main_kb(lang))
         await state.clear()

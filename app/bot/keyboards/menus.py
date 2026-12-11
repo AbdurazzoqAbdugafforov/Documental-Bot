@@ -20,13 +20,14 @@ def main_menu_kb(lang: str, is_admin: bool = False) -> InlineKeyboardMarkup:
     b.button(text=t("menu.translator", lang), callback_data="menu:translator")
     b.button(text=t("menu.generator", lang), callback_data="menu:generator")
     b.button(text=t("menu.my_files", lang), callback_data="menu:my_files")
+    b.button(text=t("menu.plans", lang), callback_data="menu:plans")
     b.button(text=t("menu.upcoming", lang), callback_data="menu:upcoming")
     b.button(text=t("menu.stats", lang), callback_data="menu:stats")
     b.button(text=t("menu.settings", lang), callback_data="menu:settings")
     b.button(text=t("menu.help", lang), callback_data="menu:help")
     if is_admin:
         b.button(text=t("menu.admin", lang), callback_data="menu:admin")
-    b.adjust(2, 2, 2, 1, 2, 1, 1)
+    b.adjust(2, 2, 2, 2, 2, 1, 1)
     return b.as_markup()
 
 
@@ -272,14 +273,24 @@ def settings_kb(lang: str) -> InlineKeyboardMarkup:
     return b.as_markup()
 
 
-def plans_info_kb(lang: str) -> InlineKeyboardMarkup:
-    """Subscription plans view with upcoming tier / upgrade buttons."""
+def plans_info_kb(lang: str, is_pro: bool = False) -> InlineKeyboardMarkup:
+    """Subscription plans view with FREE vs PRO ($1 discounted from $3) actions."""
     b = InlineKeyboardBuilder()
-    b.button(text=t("upcoming.upgrade_pro", lang), callback_data="soon:upgrade_pro")
-    b.button(text=t("upcoming.upgrade_student", lang), callback_data="soon:upgrade_student")
-    b.button(text=t("upcoming.upgrade_enterprise", lang), callback_data="soon:upgrade_enterprise")
+    if is_pro:
+        b.button(text=t("plans.btn_already_pro", lang), callback_data="plan:already_pro")
+    else:
+        b.button(text=t("plans.btn_upgrade_pro", lang), callback_data="plan:upgrade_pro")
     b.button(text=t("menu.back_main", lang), callback_data="menu:main")
-    b.adjust(1, 1, 1, 1)
+    b.adjust(1, 1)
+    return b.as_markup()
+
+
+def quota_upgrade_kb(lang: str) -> InlineKeyboardMarkup:
+    """Quick upgrade prompt shown when a user hits FREE plan limits."""
+    b = InlineKeyboardBuilder()
+    b.button(text=t("plans.btn_upgrade_pro", lang), callback_data="plan:upgrade_pro")
+    b.button(text=t("menu.back_main", lang), callback_data="menu:main")
+    b.adjust(1, 1)
     return b.as_markup()
 
 

@@ -15,6 +15,7 @@ from app.database.repositories.document_repo import DocumentRepository
 from app.database.repositories.subscription_repo import SubscriptionRepository
 from app.database.repositories.usage_repo import UsageRepository
 from app.database.repositories.user_repo import UserRepository
+from app.database.seed import PRO_DISCOUNT_PERCENT, PRO_ORIGINAL_PRICE_USD
 
 router = APIRouter(
     prefix="/api/admin",
@@ -24,9 +25,9 @@ router = APIRouter(
 
 
 class ChangePlanRequest(BaseModel):
-    plan_code: str = Field(..., pattern="^(FREE|PRO|BUSINESS)$")
+    plan_code: str = Field(..., pattern="^(FREE|PRO)$")
     duration_days: Optional[int] = Field(default=None, ge=1, le=3650)
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(default=None, max_length=500)
 
 
 class UpdatePlanLimitsRequest(BaseModel):
@@ -40,7 +41,7 @@ class CreateAnnouncementRequest(BaseModel):
     title: str = Field(..., min_length=2, max_length=200)
     message: str = Field(..., min_length=2, max_length=4000)
     target_language: Optional[str] = Field(default=None, pattern="^(uz|en|ru)$")
-    target_plan: Optional[str] = Field(default=None, pattern="^(FREE|PRO|BUSINESS)$")
+    target_plan: Optional[str] = Field(default=None, pattern="^(FREE|PRO)$")
 
 
 class UpdateSettingRequest(BaseModel):
@@ -69,7 +70,7 @@ async def get_admin_stats(session: AsyncSession = Depends(get_db)) -> dict:
 
 @router.get("/users")
 async def search_users(
-    q: str = Query(default=""),
+    q: str = Query(default="", max_length=100),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     session: AsyncSession = Depends(get_db),
@@ -138,13 +139,15 @@ async def change_user_plan(
 
 @router.get("/plans")
 async def list_plans(session: AsyncSession = Depends(get_db)) -> list[dict]:
-    plans = await SubscriptionRepository(session).list_plans()
+    plans = await SubscriptionRepository(session).list_plans(active_only=True)
     return [
         {
             "id": str(p.id),
             "code": p.code,
             "name": p.name,
             "price_monthly_usd": float(p.price_monthly_usd),
+            "original_price_monthly_usd": float(PRO_ORIGINAL_PRICE_USD) if p.code == "PRO" else float(p.price_monthly_usd),
+            "discount_percent": PRO_DISCOUNT_PERCENT if p.code == "PRO" else 0,
             "daily_ai_limit": p.daily_ai_limit,
             "daily_doc_limit": p.daily_doc_limit,
             "max_file_size_mb": p.max_file_size_mb,
@@ -158,7 +161,7 @@ async def list_plans(session: AsyncSession = Depends(get_db)) -> list[dict]:
 
 @router.patch("/plans/{plan_code}")
 async def update_plan_limits(
-    plan_code: Annotated[str, Path(pattern="^(FREE|PRO|BUSINESS)$")],
+    plan_code: Annotated[str, Path(pattern="^(FREE|PRO)$")],
     payload: UpdatePlanLimitsRequest,
     session: AsyncSession = Depends(get_db),
 ) -> dict:

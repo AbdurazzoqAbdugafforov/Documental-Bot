@@ -10,6 +10,7 @@
     "translator": "🌍 AI Translator",
     "generator": "📝 Document Generator",
     "my_files": "📂 My Files",
+    "plans": "💎 Plans (PRO $1)",
     "upcoming": "🚀 New Features & Plans (Soon)",
     "stats": "📊 Usage Statistics",
     "settings": "⚙️ Settings",
@@ -27,9 +28,11 @@
     "error_generic": "⚠️ Something went wrong: {error}",
     "error_blocked": "🚫 Your account has been suspended. Please contact an administrator.",
     "error_rate_limit": "⏳ Too many requests. Please wait {seconds} seconds and try again.",
-    "error_quota": "📊 You have reached your daily limit ({limit}) for your <b>{plan}</b> plan. Upgrade to PRO or BUSINESS for higher limits.",
+    "error_quota": "📊 You have reached your daily limit ({limit}) for your <b>{plan}</b> plan.\n\n💎 Upgrade to <b>PRO</b> — <s>$3</s> <b>$1 / month</b> (-67% OFF) for 15× higher limits!",
     "error_ai_unavailable": "🤖 AI service is currently unavailable. Please configure an AI provider or try again later. (File conversion & OCR continue to work normally!)",
-    "error_file_too_large": "📦 File is too large. Your plan allows up to <b>{limit} MB</b>.",
+    "error_file_too_large": "📦 File is too large. Your plan allows up to <b>{limit} MB</b>.\n\n💎 Upgrade to PRO (<s>$3</s> <b>$1/mo</b>) for up to <b>50 MB</b>!",
+    "error_page_limit": "📑 This PDF has <b>{pages}</b> pages. Your <b>{plan}</b> plan allows up to <b>{limit}</b> pages per PDF.\n\n💎 Upgrade to PRO (<s>$3</s> <b>$1/mo</b>) for up to <b>300 pages</b>!",
+    "error_batch_limit": "📚 Batch upload limit reached: max <b>{limit} files</b> on <b>{plan}</b> plan.\n\n💎 Upgrade to PRO (<s>$3</s> <b>$1/mo</b>) for larger batches!",
     "error_invalid_file": "⚠️ Invalid file: {reason}",
     "send_file_prompt": "📎 Please send your document now, or press Cancel."
   },
@@ -130,13 +133,19 @@
     "btn_delete": "🗑️ Delete"
   },
   "stats": {
-    "title": "📊 <b>Your Usage Statistics</b>\n\n👤 User: <b>{name}</b>\n💎 Plan: <b>{plan}</b>\n📅 Joined: <b>{joined}</b>\n\n<b>Today's Usage:</b>\n🤖 AI Requests: <b>{ai_today} / {ai_limit}</b>\n📄 Document Ops: <b>{doc_today} / {doc_limit}</b>\n📦 Max File Size: <b>{max_size} MB</b>\n\n<b>All-Time Totals:</b>\n📂 Stored Files: <b>{total_files}</b>\n⚡ Total Operations: <b>{total_ops}</b>"
+    "title": "📊 <b>Your Usage Statistics</b>\n\n👤 User: <b>{name}</b>\n💎 Plan: <b>{plan}</b>\n📅 Joined: <b>{joined}</b>\n\n<b>Today's Usage:</b>\n🤖 AI Requests: <b>{ai_today} / {ai_limit}</b>\n📄 Document Ops: <b>{doc_today} / {doc_limit}</b>\n📦 Max File Size: <b>{max_size} MB</b>\n📑 Max PDF Pages: <b>{max_pages} pages</b>\n\n<b>All-Time Totals:</b>\n📂 Stored Files: <b>{total_files}</b>\n⚡ Total Operations: <b>{total_ops}</b>"
   },
   "settings": {
     "title": "⚙️ <b>Settings</b>\n\n🌐 Language: <b>{lang}</b>\n💎 Current Plan: <b>{plan}</b>\n\nChoose an option:",
     "btn_language": "🌐 Change Language",
     "btn_plan_info": "💎 Subscription Plans",
-    "plans_info": "💎 <b>DocuAI Subscription Plans</b>\n\n<b>FREE</b>\n• {free_ai} AI requests/day\n• {free_doc} document ops/day\n• Up to {free_mb} MB per file\n\n<b>PRO</b>\n• {pro_ai} AI requests/day\n• {pro_doc} document ops/day\n• Up to {pro_mb} MB per file\n• Priority processing & advanced AI\n\n<b>BUSINESS</b>\n• {biz_ai} AI requests/day\n• {biz_doc} document ops/day\n• Up to {biz_mb} MB per file\n• Team & shared document workflows\n\n<b>🎓 STUDENT</b> <i>(Will be added soon)</i>\n• Discounted academic plan with extended OCR & summaries\n\n<b>🏢 ENTERPRISE</b> <i>(Will be added soon)</i>\n• Dedicated infrastructure, API access & team controls\n\nOnline checkout & self-serve upgrades — <i>Will be added soon</i>."
+    "plans_info": "💎 <b>DocuAI Subscription Plans</b>\n📌 Your current plan: <b>{current_plan}</b>\n\n━━━━━━━━━━━━━━━━━━\n🆓 <b>FREE</b> — <b>$0 / month</b>\n• 🤖 <b>{free_ai}</b> AI requests / day\n• 🔄 <b>{free_doc}</b> document ops / day (Converter / OCR)\n• 📦 Max file size: <b>{free_mb} MB</b>\n• 📑 Max PDF length: <b>{free_pages} pages</b>\n• 📚 Merge / Multi-PDF AI: up to <b>3 / 2</b> files\n• 📂 My Files history: last <b>10</b> files\n• ⏳ Standard processing queue\n\n━━━━━━━━━━━━━━━━━━\n💎 <b>PRO</b> — <s>$3</s> <b>$1 / month</b> 🔥 <i>(-67% OFF!)</i>\n• 🤖 <b>{pro_ai}</b> AI requests / day <i>(15× more!)</i>\n• 🔄 <b>{pro_doc}</b> document ops / day <i>(13× more!)</i>\n• 📦 Max file size: <b>{pro_mb} MB</b> <i>(5× larger!)</i>\n• 📑 Max PDF length: <b>{pro_pages} pages</b> <i>(12× longer!)</i>\n• 📚 Merge / Multi-PDF AI: up to <b>15 / 10</b> files\n• 📂 My Files history: up to <b>100</b> files\n• ⚡ Priority processing & extended AI context\n━━━━━━━━━━━━━━━━━━\n\n🔥 <i>Launch discount (<s>$3</s> → $1/month) available for a limited time!</i>"
+  },
+  "plans": {
+    "btn_upgrade_pro": "💎 Upgrade to PRO — $1 (-67% OFF)",
+    "btn_already_pro": "✅ PRO Plan Active",
+    "upgrade_info": "💎 <b>Activate DocuAI PRO</b>\n\n🏷️ Price: <s>$3.00</s> → <b>$1.00 / month</b> 🔥 <i>(-67% OFF!)</i>\n\n<b>What you unlock with PRO:</b>\n✅ <b>{pro_ai}</b> daily AI requests & <b>{pro_doc}</b> document ops\n✅ Files up to <b>{pro_mb} MB</b> and PDFs up to <b>{pro_pages} pages</b>\n✅ Merge up to 15 PDFs & analyze up to 10 PDFs together\n✅ Priority fast processing\n\n🆔 Your Telegram ID: <code>{telegram_id}</code>\n\n📩 Send your Telegram ID above to the administrator to activate PRO right away.\n💳 <i>Automated online checkout (Telegram Stars / Cards) — coming soon!</i>",
+    "already_pro_alert": "✅ Your PRO plan is already active! Enjoy all premium limits and priority processing."
   },
   "upcoming": {
     "title": "🚀 <b>DocuAI Upcoming Features & Plans</b>\n\nHere is what we are building next (<i>Will be added soon</i>).\nTap any item below for status:",

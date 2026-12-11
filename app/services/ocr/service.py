@@ -14,6 +14,9 @@ from docx import Document as DocxDocument
 from openpyxl import Workbook
 from PIL import Image, ImageFilter, ImageOps
 
+# Guard against decompression-bomb images exhausting container RAM
+Image.MAX_IMAGE_PIXELS = 25_000_000
+
 from app.core.config import get_settings
 from app.core.exceptions import ExternalDependencyError, OCRError
 from app.core.logging import get_logger
@@ -126,7 +129,9 @@ class OCRService:
         except Exception as exc:
             raise OCRError(f"Image OCR failed: {exc}") from exc
 
-    def scanned_pdf_to_text(self, pdf_path: Path, lang: str = "all", dpi: int = 200) -> str:
+    def scanned_pdf_to_text(
+        self, pdf_path: Path, lang: str = "all", dpi: int = 200, max_pages: int = 50
+    ) -> str:
         validate_file(pdf_path, allowed_extensions={".pdf"})
         resolved_lang = self._resolve_lang(lang)
         pages_out: List[str] = []
@@ -134,6 +139,10 @@ class OCRService:
             zoom = dpi / 72.0
             mat = fitz.Matrix(zoom, zoom)
             with fitz.open(str(pdf_path)) as doc:
+                if len(doc) > max_pages:
+                    raise OCRError(
+                        f"Scanned PDF has {len(doc)} pages; OCR supports up to {max_pages} pages per request."
+                    )
                 for idx, page in enumerate(doc, start=1):
                     # Render page as image and OCR it
                     pix = page.get_pixmap(matrix=mat, alpha=False)

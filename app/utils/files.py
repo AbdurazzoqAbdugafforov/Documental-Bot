@@ -19,6 +19,8 @@ def parse_page_spec(spec: str, total_pages: int) -> List[int]:
     """
     if total_pages <= 0:
         raise ValidationError("Document has no pages.")
+    if len(spec) > 500:
+        raise ValidationError("Page specification is too long.")
     raw = spec.strip().lower()
     if raw in ("all", "*"):
         return list(range(total_pages))
@@ -59,12 +61,19 @@ def parse_page_spec(spec: str, total_pages: int) -> List[int]:
     return indices
 
 
-def parse_split_ranges(spec: str, total_pages: int) -> List[List[int]]:
+def parse_split_ranges(spec: str, total_pages: int, max_parts: int = 100) -> List[List[int]]:
     """
     Parse split ranges like '1-3, 4-6' or 'all' into groups of 0-based page indices.
     """
+    if len(spec) > 500:
+        raise ValidationError("Split specification is too long.")
     raw = spec.strip().lower()
     if raw == "all":
+        if total_pages > max_parts:
+            raise ValidationError(
+                f"Cannot split all {total_pages} pages individually (max {max_parts} parts). "
+                "Please specify ranges like '1-10, 11-20'."
+            )
         return [[i] for i in range(total_pages)]
 
     groups: List[List[int]] = []
@@ -73,6 +82,8 @@ def parse_split_ranges(spec: str, total_pages: int) -> List[List[int]]:
         if not part:
             continue
         groups.append(parse_page_spec(part, total_pages))
+        if len(groups) > max_parts:
+            raise ValidationError(f"Too many split parts (max {max_parts}).")
     if not groups:
         raise ValidationError("No valid split ranges provided.")
     return groups

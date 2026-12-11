@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import shutil
 import time
 from pathlib import Path
@@ -20,6 +21,7 @@ from app.bot.keyboards.menus import (
     file_download_only_kb,
     file_result_kb,
     merge_action_kb,
+    quota_upgrade_kb,
     rotate_angle_kb,
 )
 from app.bot.states import ConverterStates
@@ -34,7 +36,7 @@ from app.bot.utils import (
 )
 from app.core.exceptions import QuotaExceededError, ValidationError
 from app.core.i18n import t
-from app.core.security import create_temp_workdir
+from app.core.security import create_temp_workdir, safe_user_error
 from app.database.models.subscription import Plan
 from app.database.models.user import User
 from app.database.repositories.usage_repo import UsageRepository
@@ -228,14 +230,14 @@ async def handle_single_conversion(
     except QuotaExceededError:
         await status_msg.edit_text(
             t("common.error_quota", lang, limit=user_plan.daily_doc_limit, plan=user_plan.code),
-            reply_markup=back_main_kb(lang),
+            reply_markup=quota_upgrade_kb(lang),
         )
         await state.clear()
     except ValidationError as exc:
-        await status_msg.edit_text(t("common.error_invalid_file", lang, reason=str(exc)), reply_markup=cancel_kb(lang))
+        await status_msg.edit_text(t("common.error_invalid_file", lang, reason=safe_user_error(exc)), reply_markup=cancel_kb(lang))
     except Exception as exc:
         await usage_repo.log(db_user.id, "convert", op, success=False, error_message=str(exc))
-        await status_msg.edit_text(t("common.error_generic", lang, error=str(exc)), reply_markup=back_main_kb(lang))
+        await status_msg.edit_text(t("common.error_generic", lang, error=safe_user_error(exc)), reply_markup=back_main_kb(lang))
         await state.clear()
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
@@ -254,12 +256,19 @@ async def handle_merge_upload(
     user_plan: Plan,
     lang: str,
 ) -> None:
+    data = await state.get_data()
+    paths = list(data.get("merge_paths", []))
+    max_merge = 15 if user_plan.code == "PRO" else 3
+    if len(paths) >= max_merge:
+        await message.answer(
+            t("common.error_batch_limit", lang, limit=max_merge, plan=user_plan.code),
+            reply_markup=merge_action_kb(lang),
+        )
+        return
     try:
         doc_rec, file_path = await download_telegram_file(
             bot, message, session, db_user, user_plan, allowed_extensions={".pdf"}
         )
-        data = await state.get_data()
-        paths = list(data.get("merge_paths", []))
         paths.append(str(file_path))
         input_ids = list(data.get("input_msg_ids", []))
         input_ids.append(message.message_id)
@@ -267,7 +276,7 @@ async def handle_merge_upload(
         if prev_prompt:
             await safe_delete(bot, message.chat.id, prev_prompt)
         sent = await message.answer(
-            t("converter.merge_added", lang, name=doc_rec.original_filename, count=len(paths)),
+            t("converter.merge_added", lang, name=html.escape(doc_rec.original_filename), count=len(paths)),
             reply_markup=merge_action_kb(lang),
         )
         await state.update_data(
@@ -276,7 +285,7 @@ async def handle_merge_upload(
             prompt_msg_id=sent.message_id,
         )
     except ValidationError as exc:
-        await message.answer(t("common.error_invalid_file", lang, reason=str(exc)), reply_markup=merge_action_kb(lang))
+        await message.answer(t("common.error_invalid_file", lang, reason=safe_user_error(exc)), reply_markup=merge_action_kb(lang))
 
 
 @router.callback_query(F.data == "conv:merge_go")
@@ -322,9 +331,15 @@ async def cb_merge_execute(
             extra_msg_ids=[status_msg.message_id],
         )
         await state.clear()
+    except QuotaExceededError:
+        await status_msg.edit_text(
+            t("common.error_quota", lang, limit=user_plan.daily_doc_limit, plan=user_plan.code),
+            reply_markup=quota_upgrade_kb(lang),
+        )
+        await state.clear()
     except Exception as exc:
         await usage_repo.log(db_user.id, "convert", "merge_pdf", success=False, error_message=str(exc))
-        await status_msg.edit_text(t("common.error_generic", lang, error=str(exc)), reply_markup=back_main_kb(lang))
+        await status_msg.edit_text(t("common.error_generic", lang, error=safe_user_error(exc)), reply_markup=back_main_kb(lang))
         await state.clear()
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
@@ -534,9 +549,14 @@ async def cb_rotate_execute(
     state: FSMContext,
     session: AsyncSession,
     db_user: User,
+    user_plan: Plan,
     lang: str,
 ) -> None:
-    angle = int(callback.data.split(":", 1)[1])
+    raw_angle = callback.data.split(":", 1)[1]
+    if raw_angle not in ("90", "180", "270"):
+        await callback.answer("Invalid rotation angle.", show_alert=True)
+        return
+    angle = int(raw_angle)
     data = await state.get_data()
     if "rotate_path" not in data:
         await callback.answer("Please upload a PDF first.", show_alert=True)
@@ -571,9 +591,15 @@ async def cb_rotate_execute(
                 extra_msg_ids=[status_msg.message_id],
             )
         await state.clear()
+    except QuotaExceededError:
+        await status_msg.edit_text(
+            t("common.error_quota", lang, limit=user_plan.daily_doc_limit, plan=user_plan.code),
+            reply_markup=quota_upgrade_kb(lang),
+        )
+        await state.clear()
     except Exception as exc:
         await usage_repo.log(db_user.id, "convert", "rotate_pdf", success=False, error_message=str(exc))
-        await status_msg.edit_text(t("common.error_generic", lang, error=str(exc)), reply_markup=back_main_kb(lang))
+        await status_msg.edit_text(t("common.error_generic", lang, error=safe_user_error(exc)), reply_markup=back_main_kb(lang))
         await state.clear()
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
